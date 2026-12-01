@@ -9,7 +9,7 @@ create table public.pantry_items (
   unit text not null default 'item',
   expires_in integer not null default 14 check (expires_in >= 0),
   location text not null default 'Pantry',
-  color text not null default 'bg-stone-200 text-stone-800',
+  color text not null default 'bg-cat-other text-ink',
   inserted_at timestamptz not null default timezone('utc'::text, now()),
   updated_at timestamptz not null default timezone('utc'::text, now()),
   primary key (user_id, id)

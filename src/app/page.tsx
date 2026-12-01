@@ -225,7 +225,7 @@ const pantrySeed: PantryItem[] = [
     unit: "count",
     expiresIn: 2,
     location: "Fridge",
-    color: "bg-amber-100 text-amber-800",
+    color: "bg-cat-bakery text-ink",
   },
   {
     id: "spinach",
@@ -235,7 +235,7 @@ const pantrySeed: PantryItem[] = [
     unit: "bunch",
     expiresIn: 1,
     location: "Crisper",
-    color: "bg-emerald-100 text-emerald-800",
+    color: "bg-cat-produce text-ink",
   },
   {
     id: "greek-yogurt",
@@ -245,7 +245,7 @@ const pantrySeed: PantryItem[] = [
     unit: "tub",
     expiresIn: 3,
     location: "Fridge",
-    color: "bg-sky-100 text-sky-800",
+    color: "bg-cat-dairy text-ink",
   },
   {
     id: "cherry-tomatoes",
@@ -255,7 +255,7 @@ const pantrySeed: PantryItem[] = [
     unit: "count",
     expiresIn: 4,
     location: "Counter",
-    color: "bg-rose-100 text-rose-800",
+    color: "bg-cat-protein text-ink",
   },
   {
     id: "milk",
@@ -265,7 +265,7 @@ const pantrySeed: PantryItem[] = [
     unit: "L",
     expiresIn: 2,
     location: "Fridge",
-    color: "bg-cyan-100 text-cyan-800",
+    color: "bg-cat-dairy text-ink",
   },
   {
     id: "chicken-thighs",
@@ -275,7 +275,7 @@ const pantrySeed: PantryItem[] = [
     unit: "g",
     expiresIn: 5,
     location: "Freezer",
-    color: "bg-orange-100 text-orange-800",
+    color: "bg-cat-protein text-ink",
   },
   {
     id: "rice",
@@ -285,7 +285,7 @@ const pantrySeed: PantryItem[] = [
     unit: "kg",
     expiresIn: 80,
     location: "Pantry",
-    color: "bg-stone-200 text-stone-800",
+    color: "bg-cat-other text-ink",
   },
   {
     id: "garlic",
@@ -295,7 +295,7 @@ const pantrySeed: PantryItem[] = [
     unit: "cloves",
     expiresIn: 22,
     location: "Pantry",
-    color: "bg-violet-100 text-violet-800",
+    color: "bg-cat-other text-ink",
   },
   {
     id: "pasta",
@@ -305,7 +305,7 @@ const pantrySeed: PantryItem[] = [
     unit: "g",
     expiresIn: 120,
     location: "Pantry",
-    color: "bg-yellow-100 text-yellow-800",
+    color: "bg-cat-grain text-ink",
   },
   {
     id: "chickpeas",
@@ -315,7 +315,7 @@ const pantrySeed: PantryItem[] = [
     unit: "cans",
     expiresIn: 365,
     location: "Pantry",
-    color: "bg-lime-100 text-lime-800",
+    color: "bg-cat-other text-ink",
   },
 ];
 
@@ -397,7 +397,7 @@ function pantryRowToItem(row: PantryItemRow): PantryItem {
     unit: row.unit || "item",
     expiresIn: Number(row.expires_in) || 0,
     location: row.location || "Pantry",
-    color: row.color || colorForCategory(category),
+    color: colorForCategory(category),
   };
 }
 
@@ -431,7 +431,7 @@ function normalizeStoredPantryItem(item: Partial<PantryItem>): PantryItem | null
     unit: item.unit || "item",
     expiresIn: Number(item.expiresIn) >= 0 ? Number(item.expiresIn) : 14,
     location: item.location || "Pantry",
-    color: item.color || colorForCategory(category),
+    color: colorForCategory(category),
     barcode: item.barcode,
     brand: item.brand,
     matchedBarcode: item.matchedBarcode,
@@ -749,14 +749,14 @@ function isClearPantryPrompt(prompt: string) {
 function colorForCategory(category: string) {
   const key = normalized(category);
 
-  if (key.includes("protein")) return "bg-orange-100 text-orange-800";
-  if (key.includes("produce")) return "bg-emerald-100 text-emerald-800";
-  if (key.includes("dairy")) return "bg-sky-100 text-sky-800";
-  if (key.includes("grain")) return "bg-yellow-100 text-yellow-800";
-  if (key.includes("canned")) return "bg-lime-100 text-lime-800";
-  if (key.includes("bakery")) return "bg-amber-100 text-amber-800";
+  if (key.includes("protein")) return "bg-cat-protein text-ink";
+  if (key.includes("produce")) return "bg-cat-produce text-ink";
+  if (key.includes("dairy")) return "bg-cat-dairy text-ink";
+  if (key.includes("grain")) return "bg-cat-grain text-ink";
+  if (key.includes("canned")) return "bg-cat-other text-ink";
+  if (key.includes("bakery")) return "bg-cat-bakery text-ink";
 
-  return "bg-stone-200 text-stone-800";
+  return "bg-cat-other text-ink";
 }
 
 function buildAiRecommendations(prompt: string, pantryNames: Set<string>) {
@@ -1376,7 +1376,7 @@ export default function HomePage() {
   }
 
   function addStarterPantry() {
-    setPantry(pantrySeed);
+    setPantry(pantrySeed.map((item) => ({ ...item, color: colorForCategory(item.category) })));
     changeTab("pantry");
   }
 
@@ -1743,24 +1743,24 @@ export default function HomePage() {
           : user.email || "Private pantry";
 
   return (
-    <main className="min-h-dvh bg-[#dfe8e2] px-4 py-5 text-[#18211b] sm:px-6 lg:px-10">
+    <main className="min-h-dvh bg-oxblood px-4 py-5 text-ink sm:px-6 lg:px-10">
       <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-6xl items-center justify-center">
-        <section className="relative flex h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] flex-col overflow-hidden rounded-[38px] border border-white/70 bg-[#f8faf6] shadow-2xl shadow-emerald-950/20 sm:h-[860px]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-[#f8faf6]/95">
-            <div className="mx-auto mt-2 h-5 w-32 rounded-full bg-[#151916]" />
+        <section className="relative flex h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] flex-col overflow-hidden rounded-[38px] bg-ground shadow-2xl shadow-black/40 sm:h-[860px]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-ground/95">
+            <div className="mx-auto mt-2 h-5 w-32 rounded-full bg-black" />
           </div>
 
           <div className="flex items-center justify-between px-5 pb-3 pt-12">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5d6b61]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
                 {syncLabel}
               </p>
-              <h1 className="text-3xl font-bold tracking-normal text-[#111713]">
+              <h1 className="text-3xl font-bold text-ink">
                 Cauldron
               </h1>
             </div>
             <button
-              className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#263129] shadow-sm ring-1 ring-black/5"
+              className="grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-card ring-1 ring-line"
               aria-label="Sign out"
               disabled={authLoading}
               onClick={handleSignOut}
@@ -1834,7 +1834,7 @@ export default function HomePage() {
             )}
           </div>
 
-          <nav className="absolute inset-x-0 bottom-0 z-20 border-t border-black/5 bg-white/95 px-5 pb-5 pt-3 backdrop-blur">
+          <nav className="absolute inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-5 pb-5 pt-3 backdrop-blur">
             <div className="grid grid-cols-5 gap-1.5">
               {tabItems.map((item) => {
                 const Icon = item.icon;
@@ -1843,10 +1843,10 @@ export default function HomePage() {
                 return (
                   <button
                     key={item.id}
-                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-[20px] text-[11px] font-semibold transition ${
+                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-md font-sans text-xs font-semibold transition ${
                       isActive
-                        ? "bg-[#153d2a] text-white shadow-lg shadow-emerald-950/20"
-                        : "text-[#657066]"
+                        ? "bg-brand text-on-brand"
+                        : "text-ink-muted"
                     }`}
                     onClick={() => changeTab(item.id)}
                   >
@@ -1865,14 +1865,15 @@ export default function HomePage() {
 
 function LoadingScreen() {
   return (
-    <main className="min-h-dvh bg-[#dfe8e2] px-4 py-5 text-[#18211b] sm:px-6 lg:px-10">
+    <main className="min-h-dvh bg-oxblood px-4 py-5 text-ink sm:px-6 lg:px-10">
       <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-6xl items-center justify-center">
-        <section className="relative grid h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] place-items-center overflow-hidden rounded-[38px] border border-white/70 bg-[#f8faf6] shadow-2xl shadow-emerald-950/20 sm:h-[860px]">
+        <section className="relative grid h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] place-items-center overflow-hidden rounded-[38px] bg-oxblood text-on-oxblood shadow-2xl shadow-black/40 ring-1 ring-white/10 sm:h-[860px]">
           <div className="text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#173b2a] text-white">
-              <RefreshCw size={24} />
-            </span>
-            <p className="mt-4 text-sm font-bold text-[#5d6b61]">Loading Cauldron</p>
+            <p className="font-serif text-6xl font-bold">Cauldron</p>
+            <p className="mt-4 flex items-center justify-center gap-2 font-sans text-sm font-semibold text-oxblood-muted">
+              <RefreshCw className="animate-spin motion-reduce:animate-none" size={16} />
+              Opening your pantry
+            </p>
           </div>
         </section>
       </div>
@@ -1904,34 +1905,32 @@ function AuthScreen({
   }
 
   return (
-    <main className="min-h-dvh bg-[#dfe8e2] px-4 py-5 text-[#18211b] sm:px-6 lg:px-10">
+    <main className="min-h-dvh bg-oxblood px-4 py-5 text-ink sm:px-6 lg:px-10">
       <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-6xl items-center justify-center">
-        <section className="relative flex h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] flex-col overflow-hidden rounded-[38px] border border-white/70 bg-[#f8faf6] shadow-2xl shadow-emerald-950/20 sm:h-[860px]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-[#f8faf6]/95">
-            <div className="mx-auto mt-2 h-5 w-32 rounded-full bg-[#151916]" />
+        <section className="relative flex h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] flex-col overflow-hidden rounded-[38px] bg-ground shadow-2xl shadow-black/40 sm:h-[860px]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-ground/95">
+            <div className="mx-auto mt-2 h-5 w-32 rounded-full bg-black" />
           </div>
 
           <div className="flex flex-1 flex-col justify-between px-5 pb-7 pt-14">
-            <div>
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#173b2a] text-white shadow-lg shadow-emerald-950/20">
-                <ShieldCheck size={26} />
-              </span>
-              <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-[#657066]">
+            <div className="rounded-lg bg-oxblood px-5 pb-6 pt-5 text-on-oxblood">
+              <p className="flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.1em] text-oxblood-muted">
+                <ShieldCheck size={14} />
                 Private pantry
               </p>
-              <h1 className="mt-2 text-4xl font-bold tracking-normal text-[#111713]">
+              <h1 className="mt-8 text-6xl font-bold">
                 Cauldron
               </h1>
-              <p className="mt-3 text-sm font-semibold leading-6 text-[#657066]">
+              <p className="mt-3 text-base leading-6 text-oxblood-muted">
                 Sign in to keep pantry logs synced to your account.
               </p>
             </div>
 
             <form className="space-y-4" onSubmit={handleSubmit}>
-              <div className="grid grid-cols-2 rounded-2xl bg-[#eef3ef] p-1">
+              <div className="grid grid-cols-2 rounded-md bg-surface-sunk p-1">
                 <button
-                  className={`h-11 rounded-[14px] text-sm font-bold ${
-                    !isSignUp ? "bg-white text-[#173b2a] shadow-sm" : "text-[#657066]"
+                  className={`h-11 rounded-sm text-sm font-bold ${
+                    !isSignUp ? "bg-surface text-brand shadow-card" : "text-ink-muted"
                   }`}
                   type="button"
                   onClick={() => setMode("sign-in")}
@@ -1939,8 +1938,8 @@ function AuthScreen({
                   Sign in
                 </button>
                 <button
-                  className={`h-11 rounded-[14px] text-sm font-bold ${
-                    isSignUp ? "bg-white text-[#173b2a] shadow-sm" : "text-[#657066]"
+                  className={`h-11 rounded-sm text-sm font-bold ${
+                    isSignUp ? "bg-surface text-brand shadow-card" : "text-ink-muted"
                   }`}
                   type="button"
                   onClick={() => setMode("sign-up")}
@@ -1949,12 +1948,12 @@ function AuthScreen({
                 </button>
               </div>
 
-              <label className="block rounded-[22px] bg-white px-4 py-3 shadow-sm ring-1 ring-black/5">
-                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#657066]">
+              <label className="block rounded-lg bg-surface px-4 py-3 shadow-card ring-1 ring-line">
+                <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
                   Email
                 </span>
                 <input
-                  className="mt-2 w-full bg-transparent text-base font-semibold text-[#18211b] outline-none"
+                  className="mt-2 w-full bg-transparent text-base font-semibold text-ink outline-none"
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
@@ -1963,12 +1962,12 @@ function AuthScreen({
                 />
               </label>
 
-              <label className="block rounded-[22px] bg-white px-4 py-3 shadow-sm ring-1 ring-black/5">
-                <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#657066]">
+              <label className="block rounded-lg bg-surface px-4 py-3 shadow-card ring-1 ring-line">
+                <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
                   Password
                 </span>
                 <input
-                  className="mt-2 w-full bg-transparent text-base font-semibold text-[#18211b] outline-none"
+                  className="mt-2 w-full bg-transparent text-base font-semibold text-ink outline-none"
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
@@ -1979,18 +1978,18 @@ function AuthScreen({
               </label>
 
               {error && (
-                <p className="rounded-2xl bg-rose-100 px-4 py-3 text-sm font-bold text-rose-800">
+                <p className="rounded-md bg-urgent-soft px-4 py-3 text-sm font-bold text-urgent">
                   {error}
                 </p>
               )}
               {notice && (
-                <p className="rounded-2xl bg-emerald-100 px-4 py-3 text-sm font-bold text-emerald-800">
+                <p className="rounded-md bg-fresh-soft px-4 py-3 text-sm font-bold text-fresh">
                   {notice}
                 </p>
               )}
 
               <button
-                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#173b2a] text-sm font-bold text-white shadow-sm disabled:bg-[#9da9a0]"
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-md bg-brand text-sm font-bold text-on-brand shadow-press disabled:bg-line-strong"
                 type="submit"
                 disabled={loading}
               >
@@ -2000,7 +1999,7 @@ function AuthScreen({
 
               {isSignUp && (
                 <button
-                  className="flex h-12 w-full items-center justify-center rounded-2xl bg-white text-sm font-bold text-[#173b2a] shadow-sm ring-1 ring-black/5 disabled:text-[#9da9a0]"
+                  className="flex h-12 w-full items-center justify-center rounded-md bg-surface text-sm font-bold text-brand shadow-card ring-1 ring-line disabled:text-ink-muted"
                   type="button"
                   disabled={loading}
                   onClick={() => onResendConfirmation(email)}
@@ -2033,15 +2032,15 @@ function HomeScreen({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-[28px] bg-[#173b2a] p-5 text-white shadow-xl shadow-emerald-950/15">
+      <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-emerald-100">Ready from your kitchen</p>
-            <h2 className="mt-2 max-w-[14rem] text-2xl font-bold leading-tight tracking-normal">
+            <p className="text-sm font-medium text-oxblood-muted">Ready from your kitchen</p>
+            <h2 className="mt-2 max-w-[14rem] text-2xl font-bold leading-tight">
               {bestRecipe.name}
             </h2>
           </div>
-          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/15">
+          <div className="grid h-14 w-14 place-items-center rounded-md bg-white/15">
             <ChefHat size={28} />
           </div>
         </div>
@@ -2051,7 +2050,7 @@ function HomeScreen({
           <Metric label="Time" value={bestRecipe.time} />
         </div>
         <button
-          className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-sm font-bold text-[#173b2a]"
+          className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-on-oxblood text-sm font-bold text-oxblood"
           onClick={onRecipes}
         >
           <Sparkles size={18} />
@@ -2061,26 +2060,26 @@ function HomeScreen({
 
       <section className="grid grid-cols-2 gap-3">
         <button
-          className="flex min-h-28 flex-col justify-between rounded-[24px] bg-white p-4 text-left shadow-sm ring-1 ring-black/5"
+          className="flex min-h-28 flex-col justify-between rounded-lg bg-surface p-4 text-left shadow-card ring-1 ring-line"
           onClick={onScan}
         >
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-sky-100 text-sky-700">
+          <span className="grid h-10 w-10 place-items-center rounded-md bg-brand-soft text-brand">
             <Camera size={20} />
           </span>
           <span>
             <span className="block text-base font-bold">Scan receipt</span>
-            <span className="mt-1 block text-xs font-medium text-[#6b756d]">
+            <span className="mt-1 block font-sans text-xs font-medium text-ink-muted">
               Extract food items
             </span>
           </span>
         </button>
-        <div className="flex min-h-28 flex-col justify-between rounded-[24px] bg-white p-4 shadow-sm ring-1 ring-black/5">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-rose-100 text-rose-700">
+        <div className="flex min-h-28 flex-col justify-between rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
+          <span className="grid h-10 w-10 place-items-center rounded-md bg-urgent-soft text-urgent">
             <CalendarClock size={20} />
           </span>
           <span>
             <span className="block text-base font-bold">{expiringItems.length} expiring</span>
-            <span className="mt-1 block text-xs font-medium text-[#6b756d]">
+            <span className="mt-1 block font-sans text-xs font-medium text-ink-muted">
               Next 5 days
             </span>
           </span>
@@ -2127,27 +2126,27 @@ function PantryScreen({
 }) {
   return (
     <div className="space-y-5">
-      <section className="rounded-[28px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+      <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
         <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-800">
+          <div className="grid h-11 w-11 place-items-center rounded-md bg-brand-soft text-brand">
             <ShoppingBasket size={21} />
           </div>
           <div>
-            <p className="text-sm font-semibold text-[#6c756d]">Digital pantry</p>
-            <h2 className="text-2xl font-bold tracking-normal">{totalCount} ingredients</h2>
+            <p className="text-sm font-semibold text-ink-muted">Digital pantry</p>
+            <h2 className="text-2xl font-bold">{totalCount} ingredients</h2>
           </div>
         </div>
-        <label className="mt-4 flex h-12 items-center gap-3 rounded-2xl bg-[#eef3ef] px-4 text-[#59645c]">
+        <label className="mt-4 flex h-12 items-center gap-3 rounded-md bg-surface-sunk px-4 text-ink-muted">
           <Search size={18} />
           <input
-            className="w-full bg-transparent text-sm font-semibold text-[#1b221d] outline-none placeholder:text-[#758078]"
+            className="w-full bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-muted"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Search ingredients"
           />
         </label>
         {syncError && (
-          <p className="mt-3 rounded-2xl bg-rose-100 px-4 py-3 text-sm font-bold text-rose-800">
+          <p className="mt-3 rounded-md bg-urgent-soft px-4 py-3 text-sm font-bold text-urgent">
             {syncError}
           </p>
         )}
@@ -2157,7 +2156,7 @@ function PantryScreen({
         <SectionTitle eyebrow="Inventory" title="Tracked ingredients" />
         <div className="mt-3 space-y-3">
           {loading && (
-            <div className="rounded-[24px] bg-white p-4 text-sm font-bold text-[#657066] shadow-sm ring-1 ring-black/5">
+            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-ink-muted shadow-card ring-1 ring-line">
               Loading pantry...
             </div>
           )}
@@ -2173,18 +2172,18 @@ function PantryScreen({
             ))}
 
           {!loading && items.length === 0 && (
-            <div className="rounded-[24px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+            <div className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
               <p className="text-sm font-bold">
                 {totalCount === 0 ? "No pantry items yet" : "No matching ingredients"}
               </p>
-              <p className="mt-1 text-xs font-semibold leading-5 text-[#657066]">
+              <p className="mt-1 font-sans text-xs font-semibold leading-5 text-ink-muted">
                 {totalCount === 0
                   ? "Scan groceries or ask Cauldron to add ingredients to this account."
                   : "Try a different search term."}
               </p>
               {totalCount === 0 && (
                 <button
-                  className="mt-4 flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#173b2a] px-4 text-sm font-bold text-white"
+                  className="mt-4 flex h-11 items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-bold text-on-brand"
                   onClick={onAddStarterPantry}
                 >
                   <Plus size={17} />
@@ -2435,52 +2434,49 @@ function ScanScreen({
 
   return (
     <div className="space-y-5">
-      <section className="overflow-hidden rounded-[28px] bg-[#111713] text-white shadow-xl shadow-black/10">
+      <section className="overflow-hidden rounded-lg bg-oxblood text-on-oxblood">
         <div className="relative min-h-64 p-5">
-          <div className="absolute inset-0 opacity-80">
-            <div className="h-full w-full bg-[radial-gradient(circle_at_20%_20%,#2a8c67_0,transparent_30%),linear-gradient(135deg,#111713_0%,#28543f_100%)]" />
-          </div>
           <div className="relative">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-emerald-100">Receipt scanner</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-normal">
+                <p className="text-sm font-semibold text-oxblood-muted">Receipt scanner</p>
+                <h2 className="mt-1 text-2xl font-bold">
                   Add groceries in seconds
                 </h2>
               </div>
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/15">
+              <span className="grid h-12 w-12 place-items-center rounded-md bg-white/15">
                 <ReceiptText size={24} />
               </span>
             </div>
 
-            <div className="mt-6 rounded-[22px] bg-white p-4 text-[#1b211d] shadow-2xl shadow-black/20">
-              <div className="flex items-start justify-between border-b border-dashed border-black/20 pb-3">
+            <div className="mt-6 rounded-lg bg-surface p-4 text-ink shadow-card">
+              <div className="flex items-start justify-between border-b border-dashed border-line-strong pb-3">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#768078]">
+                  <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
                     {scannedBarcode ? "Barcode scan" : "Market receipt"}
                   </p>
                   <p className="mt-1 text-sm font-bold">{receiptName}</p>
                   {scannedBarcode && (
-                    <p className="mt-1 text-xs font-semibold text-[#6c756d]">
+                    <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">
                       {scannedBarcode}
                     </p>
                   )}
                 </div>
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  className={`rounded-full px-3 py-1 font-sans text-xs font-bold ${
                     scanError ||
                     scannerStatus === "blocked" ||
                     scannerStatus === "error" ||
                     scannerStatus === "unsupported"
-                      ? "bg-rose-100 text-rose-800"
-                      : "bg-emerald-100 text-emerald-800"
+                      ? "bg-urgent-soft text-urgent"
+                      : "bg-fresh-soft text-fresh"
                   }`}
                 >
                   {scannerStatusLabel}
                 </span>
               </div>
               {showCameraPreview && (
-                <div className="mt-3 overflow-hidden rounded-[18px] bg-[#111713]">
+                <div className="mt-3 overflow-hidden rounded-md bg-black">
                   <video
                     ref={videoRef}
                     className="aspect-video w-full object-cover"
@@ -2488,12 +2484,12 @@ function ScanScreen({
                     playsInline
                   />
                   {scannerStatus === "scanning" && (
-                    <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-[#18211b] p-3">
-                      <p className="text-xs font-bold text-emerald-50">
+                    <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-black p-3">
+                      <p className="font-sans text-xs font-bold text-white">
                         Place the barcode inside the camera view.
                       </p>
                       <button
-                        className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-[#173b2a] shadow-sm"
+                        className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-surface px-4 text-sm font-bold text-black"
                         type="button"
                         onClick={extractCameraFrame}
                       >
@@ -2506,19 +2502,19 @@ function ScanScreen({
               )}
               <div className="mt-3 space-y-2">
                 {scanError && (
-                  <p className="rounded-2xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+                  <p className="rounded-md bg-urgent-soft px-3 py-2 font-sans text-xs font-bold text-urgent">
                     {scanError}
                   </p>
                 )}
                 {!scanError && !scanComplete && (
-                  <p className="rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+                  <p className="rounded-md bg-fresh-soft px-3 py-2 font-sans text-xs font-bold text-fresh">
                     Reading grocery items from this receipt...
                   </p>
                 )}
                 {scanItems.map((item) => (
                   <div key={item.id} className="flex items-center justify-between text-sm">
                     <span className="font-semibold">{item.name}</span>
-                    <span className="text-[#6c746e]">
+                    <span className="text-ink-muted">
                       {item.quantity} {item.unit}
                     </span>
                   </div>
@@ -2530,7 +2526,7 @@ function ScanScreen({
       </section>
 
       <section className="grid grid-cols-2 gap-3">
-        <label className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white text-sm font-bold shadow-sm ring-1 ring-black/5">
+        <label className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-md bg-surface text-sm font-bold shadow-card ring-1 ring-line">
           <Camera size={18} />
           Upload
           <input
@@ -2546,7 +2542,7 @@ function ScanScreen({
           />
         </label>
         <button
-          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#173b2a] text-sm font-bold text-white shadow-sm disabled:cursor-not-allowed disabled:bg-[#9da9a0]"
+          className="flex h-14 items-center justify-center gap-2 rounded-md bg-brand text-sm font-bold text-on-brand shadow-press disabled:cursor-not-allowed disabled:bg-line-strong"
           disabled={
             scannerStatus === "starting" ||
             scannerStatus === "scanning" ||
@@ -2565,12 +2561,12 @@ function ScanScreen({
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 backdrop-blur-[2px] sm:items-center"
           role="status"
         >
-          <div className="w-full max-w-[320px] rounded-[28px] bg-[#f8faf6] p-5 text-center text-[#18211b] shadow-2xl shadow-black/25">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#173b2a] text-white">
+          <div className="w-full max-w-[320px] rounded-lg bg-ground p-5 text-center text-ink shadow-2xl shadow-black/25">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-md bg-brand text-on-brand">
               <RefreshCw className="animate-spin" size={22} />
             </span>
-            <h3 className="mt-4 text-xl font-bold tracking-normal">Searching</h3>
-            <p className="mt-2 text-sm font-semibold leading-5 text-[#657066]">
+            <h3 className="mt-4 text-xl font-bold">Searching</h3>
+            <p className="mt-2 text-sm font-semibold leading-5 text-ink-muted">
               Checking Open Food Facts for this barcode.
             </p>
           </div>
@@ -2581,32 +2577,32 @@ function ScanScreen({
         <SectionTitle eyebrow="Detected" title="Ready to add" />
         <div className="mt-3 space-y-3">
           {scanError && (
-            <div className="rounded-[22px] bg-white p-4 text-sm font-bold text-rose-800 shadow-sm ring-1 ring-black/5">
+            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-urgent shadow-card ring-1 ring-line">
               {scanError}
             </div>
           )}
           {!scanError && !scanComplete && (
-            <div className="rounded-[22px] bg-white p-4 text-sm font-bold text-[#657066] shadow-sm ring-1 ring-black/5">
+            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-ink-muted shadow-card ring-1 ring-line">
               Reading receipt...
             </div>
           )}
           {!scanError && scanComplete && scanItems.length === 0 && (
-            <div className="rounded-[22px] bg-white p-4 text-sm font-bold text-[#657066] shadow-sm ring-1 ring-black/5">
+            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-ink-muted shadow-card ring-1 ring-line">
               Upload a receipt or scan a barcode to extract items.
             </div>
           )}
           {scanItems.map((item) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-[22px] bg-white p-4 shadow-sm ring-1 ring-black/5"
+              className="flex items-center justify-between gap-3 rounded-lg bg-surface p-4 shadow-card ring-1 ring-line"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className={`grid h-10 w-10 place-items-center rounded-2xl ${item.color}`}>
+                <span className={`grid h-10 w-10 place-items-center rounded-md ${item.color}`}>
                   <Leaf size={18} />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold">{item.name}</p>
-                  <p className="text-xs font-semibold text-[#6c756d]">
+                  <p className="font-sans text-xs font-semibold text-ink-muted">
                     Expires in {item.expiresIn} days
                   </p>
                 </div>
@@ -2617,7 +2613,7 @@ function ScanScreen({
                 </p>
                 <button
                   aria-label={`Remove ${item.name}`}
-                  className="grid h-9 w-9 place-items-center rounded-full bg-[#eef3ef] text-[#415047] ring-1 ring-black/5 transition hover:bg-rose-50 hover:text-rose-700"
+                  className="grid h-9 w-9 place-items-center rounded-full bg-surface-sunk text-ink-muted ring-1 ring-line transition hover:bg-urgent-soft hover:text-urgent"
                   title={`Remove ${item.name}`}
                   type="button"
                   onClick={() => onRemoveScanItem(item.id)}
@@ -2629,10 +2625,10 @@ function ScanScreen({
           ))}
         </div>
         <button
-          className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold shadow-sm ${
+          className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-md text-sm font-bold shadow-press ${
             receiptAdded
-              ? "bg-emerald-100 text-emerald-800"
-              : "bg-[#173b2a] text-white"
+              ? "bg-fresh-soft text-fresh"
+              : "bg-brand text-on-brand"
           }`}
           disabled={receiptAdded || scanItems.length === 0}
           onClick={onAddReceipt}
@@ -2648,31 +2644,31 @@ function ScanScreen({
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 backdrop-blur-[2px] sm:items-center"
           role="dialog"
         >
-          <div className="w-full max-w-[390px] rounded-[28px] bg-[#f8faf6] p-5 text-[#18211b] shadow-2xl shadow-black/25">
+          <div className="w-full max-w-[390px] rounded-lg bg-ground p-5 text-ink shadow-2xl shadow-black/25">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#657066]">
+                <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
                   Barcode read
                 </p>
-                <h3 className="mt-1 text-xl font-bold tracking-normal">
+                <h3 className="mt-1 text-xl font-bold">
                   {confirmationItem.name}
                 </h3>
               </div>
               <button
                 aria-label="Close barcode confirmation"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#263129] shadow-sm ring-1 ring-black/5"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-card ring-1 ring-line"
                 onClick={() => setConfirmationOpen(false)}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="mt-4 rounded-[22px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+            <div className="mt-4 rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
               <div className="flex items-center gap-3">
                 <span
-                  className={`grid h-12 w-12 place-items-center overflow-hidden rounded-2xl ${
+                  className={`grid h-12 w-12 place-items-center overflow-hidden rounded-md ${
                     confirmationItem.productImageUrl
-                      ? "bg-white bg-contain bg-center bg-no-repeat ring-1 ring-black/5"
+                      ? "bg-surface bg-contain bg-center bg-no-repeat ring-1 ring-line"
                       : confirmationItem.color
                   }`}
                   style={
@@ -2687,16 +2683,16 @@ function ScanScreen({
                   <p className="truncate text-sm font-bold">
                     {confirmationItem.brand || confirmationItem.category}
                   </p>
-                  <p className="mt-1 truncate text-xs font-semibold text-[#6c756d]">
+                  <p className="mt-1 truncate font-sans text-xs font-semibold text-ink-muted">
                     {confirmationItem.brand
                       ? `${confirmationItem.category} - ${scannedBarcode}`
                       : scannedBarcode}
                   </p>
                   <p
-                    className={`mt-1 text-xs font-bold ${
+                    className={`mt-1 font-sans text-xs font-bold ${
                       confirmationItem.lookupStatus === "found"
-                        ? "text-emerald-700"
-                        : "text-amber-700"
+                        ? "text-fresh"
+                        : "text-soon"
                     }`}
                   >
                     {confirmationItem.lookupStatus === "found"
@@ -2710,16 +2706,16 @@ function ScanScreen({
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-[#eef3ef] p-3">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6c756d]">
+                <div className="rounded-md bg-surface-sunk p-3">
+                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
                     Quantity
                   </p>
                   <p className="mt-1 text-sm font-bold">
                     {confirmationItem.quantity} {confirmationItem.unit}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#eef3ef] p-3">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6c756d]">
+                <div className="rounded-md bg-surface-sunk p-3">
+                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
                     Expires
                   </p>
                   <p className="mt-1 text-sm font-bold">
@@ -2730,27 +2726,27 @@ function ScanScreen({
 
               {confirmationItem.nutrition &&
                 (confirmationNutritionFacts.length > 0 || confirmationItem.nutrition.nutriScore) && (
-                  <div className="mt-3 rounded-2xl bg-[#eef3ef] p-3">
+                  <div className="mt-3 rounded-md bg-surface-sunk p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6c756d]">
+                      <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
                         {confirmationItem.nutrition.basis || "Nutrition"}
                       </p>
                       {confirmationItem.nutrition.nutriScore && (
-                        <span className="rounded-full bg-white px-2 py-1 text-[11px] font-bold text-[#173b2a]">
+                        <span className="rounded-full bg-surface px-2 py-1 font-sans text-xs font-bold text-brand">
                           Nutri-Score {confirmationItem.nutrition.nutriScore}
                         </span>
                       )}
                     </div>
                     {confirmationItem.nutrition.servingSize && (
-                      <p className="mt-1 text-xs font-semibold text-[#6c756d]">
+                      <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">
                         Serving {confirmationItem.nutrition.servingSize}
                       </p>
                     )}
                     {confirmationNutritionFacts.length > 0 && (
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         {confirmationNutritionFacts.map((fact) => (
-                          <div key={fact.label} className="rounded-xl bg-white px-3 py-2">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#6c756d]">
+                          <div key={fact.label} className="rounded-md bg-surface px-3 py-2">
+                            <p className="font-sans text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">
                               {fact.label}
                             </p>
                             <p className="mt-1 text-sm font-bold">{fact.value}</p>
@@ -2764,14 +2760,14 @@ function ScanScreen({
 
             <div className="mt-4 grid grid-cols-[0.9fr_1.1fr] gap-3">
               <button
-                className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white text-sm font-bold text-[#263129] shadow-sm ring-1 ring-black/5"
+                className="flex h-12 items-center justify-center gap-2 rounded-md bg-surface text-sm font-bold text-ink shadow-card ring-1 ring-line"
                 onClick={() => setConfirmationOpen(false)}
               >
                 <ScanLine size={17} />
                 Review
               </button>
               <button
-                className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#173b2a] text-sm font-bold text-white shadow-sm"
+                className="flex h-12 items-center justify-center gap-2 rounded-md bg-brand text-sm font-bold text-on-brand shadow-press"
                 onClick={() => {
                   setConfirmationOpen(false);
                   onAddReceipt();
@@ -2813,19 +2809,19 @@ function ChatScreen({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-[28px] bg-[#173b2a] p-5 text-white shadow-xl shadow-emerald-950/15">
+      <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-emerald-100">AI recipe chat</p>
-            <h2 className="mt-1 text-2xl font-bold leading-tight tracking-normal">
+            <p className="text-sm font-semibold text-oxblood-muted">AI recipe chat</p>
+            <h2 className="mt-1 text-2xl font-bold leading-tight">
               Ask Cauldron
             </h2>
-            <p className="mt-2 text-sm font-medium text-emerald-50/90">
+            <p className="mt-2 text-sm font-medium text-oxblood-muted">
               I can update pantry items, plan recipes from {pantryCount} ingredients,
               and suggest targeted groceries.
             </p>
           </div>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-white/15">
             <Bot size={25} />
           </span>
         </div>
@@ -2836,7 +2832,7 @@ function ChatScreen({
           {quickPrompts.map((prompt) => (
             <button
               key={prompt}
-              className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#173b2a] shadow-sm ring-1 ring-black/5"
+              className="shrink-0 rounded-full bg-surface px-4 py-2 font-sans text-xs font-bold text-brand shadow-card ring-1 ring-line"
               onClick={() => onPromptSelect(prompt)}
             >
               {prompt}
@@ -2850,20 +2846,20 @@ function ChatScreen({
       </section>
 
       <form
-        className="sticky bottom-0 rounded-[24px] bg-[#f8faf6] pb-2 pt-1"
+        className="sticky bottom-0 rounded-lg bg-ground pb-2 pt-1"
         onSubmit={onSubmit}
       >
-        <label className="flex min-h-14 items-center gap-3 rounded-[22px] bg-white px-4 shadow-sm ring-1 ring-black/5">
-          <Sparkles size={18} className="shrink-0 text-[#173b2a]" />
+        <label className="flex min-h-14 items-center gap-3 rounded-lg bg-surface px-4 shadow-card ring-1 ring-line">
+          <Sparkles size={18} className="shrink-0 text-brand" />
           <input
             aria-label="Ask Cauldron AI"
-            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#1b221d] outline-none placeholder:text-[#758078]"
+            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-muted"
             value={input}
             onChange={(event) => onInputChange(event.target.value)}
             placeholder="Ask me anything"
           />
           <button
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#173b2a] text-white disabled:bg-[#b8c3bb]"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand disabled:bg-line-strong"
             type="submit"
             disabled={!input.trim()}
           >
@@ -2887,37 +2883,37 @@ function ChatBubble({
 
   return (
     <article
-      className={`rounded-[24px] p-4 shadow-sm ring-1 ring-black/5 ${
-        isUser ? "ml-10 bg-[#173b2a] text-white" : "bg-white text-[#18211b]"
+      className={`rounded-lg p-4 shadow-press ring-1 ring-line ${
+        isUser ? "ml-10 bg-brand text-on-brand" : "bg-surface text-ink"
       }`}
     >
       <div className="flex items-start gap-3">
         {!isUser && (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-800">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-brand-soft text-brand">
             <Bot size={18} />
           </span>
         )}
         <div className="min-w-0 flex-1">
           {!isUser && message.source && (
             <span
-              className={`mb-2 inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
+              className={`mb-2 inline-flex rounded-full px-2.5 py-1 font-sans text-xs font-bold ${
                 message.source === "gemini"
-                  ? "bg-sky-100 text-sky-800"
-                  : "bg-amber-100 text-amber-800"
+                  ? "bg-brand-soft text-brand"
+                  : "bg-soon-soft text-soon"
               }`}
             >
               {message.source === "gemini" ? "Gemini" : "Local fallback"}
             </span>
           )}
-          <p className={`text-sm font-semibold leading-6 ${isUser ? "text-white" : ""}`}>
+          <p className={`text-sm font-semibold leading-6 ${isUser ? "text-on-brand" : ""}`}>
             {message.text}
           </p>
 
           {!isUser && message.loading && (
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <span className="h-2 rounded-full bg-emerald-100" />
-              <span className="h-2 rounded-full bg-emerald-100" />
-              <span className="h-2 rounded-full bg-emerald-100" />
+              <span className="h-2 rounded-full bg-surface-sunk" />
+              <span className="h-2 rounded-full bg-surface-sunk" />
+              <span className="h-2 rounded-full bg-surface-sunk" />
             </div>
           )}
 
@@ -2960,28 +2956,28 @@ function ChatActionGroup({ actions }: { actions: PantryAction[] }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
           Pantry updates
         </p>
-        <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-800">
+        <span className="rounded-full bg-brand-soft px-2.5 py-1 font-sans text-xs font-bold text-brand">
           Applied
         </span>
       </div>
       <div className="space-y-2">
         {actions.map((action) => (
-          <div key={`${action.type}-${action.name}`} className="rounded-[18px] bg-[#f4f7f4] p-3">
+          <div key={`${action.type}-${action.name}`} className="rounded-md bg-surface-sunk p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-bold capitalize">
                   {action.type} {action.name}
                 </p>
                 {action.reason && (
-                  <p className="mt-1 text-xs font-semibold text-[#657066]">
+                  <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">
                     {action.reason}
                   </p>
                 )}
               </div>
-              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#546057]">
+              <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 font-sans text-xs font-bold text-ink-muted">
                 {action.quantity ? `${action.quantity} ${action.unit || ""}` : action.type}
               </span>
             </div>
@@ -2996,22 +2992,22 @@ function ShoppingSuggestionGroup({ items }: { items: ShoppingSuggestion[] }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
           Shopping ideas
         </p>
-        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+        <span className="rounded-full bg-soon-soft px-2.5 py-1 font-sans text-xs font-bold text-soon">
           Goal based
         </span>
       </div>
       <div className="space-y-2">
         {items.map((item) => (
-          <div key={item.name} className="rounded-[18px] bg-[#f4f7f4] p-3">
+          <div key={item.name} className="rounded-md bg-surface-sunk p-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold">{item.name}</p>
-                <p className="mt-1 text-xs font-semibold text-[#657066]">{item.reason}</p>
+                <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">{item.reason}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#546057]">
+              <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 font-sans text-xs font-bold text-ink-muted">
                 {item.priority}
               </span>
             </div>
@@ -3025,14 +3021,14 @@ function ShoppingSuggestionGroup({ items }: { items: ShoppingSuggestion[] }) {
 function NutritionNoteGroup({ notes }: { notes: string[] }) {
   return (
     <div>
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
         Nutrition notes
       </p>
       <div className="space-y-2">
         {notes.map((note) => (
           <p
             key={note}
-            className="rounded-[18px] bg-emerald-50 px-3 py-2 text-xs font-semibold leading-5 text-emerald-900"
+            className="rounded-md bg-fresh-soft px-3 py-2 font-sans text-xs font-semibold leading-5 text-fresh"
           >
             {note}
           </p>
@@ -3054,15 +3050,15 @@ function ChatRecipeGroup({
   onCookRecipe: (recipe: RecipeMatch) => void;
 }) {
   const labelClass =
-    tone === "green" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800";
+    tone === "green" ? "bg-fresh-soft text-fresh" : "bg-soon-soft text-soon";
 
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
           {label}
         </p>
-        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${labelClass}`}>
+        <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${labelClass}`}>
           {recipes.length} recipes
         </span>
       </div>
@@ -3090,25 +3086,25 @@ function ChatRecipeCard({
   onCookRecipe: (recipe: RecipeMatch) => void;
 }) {
   const badgeClass =
-    tone === "green" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800";
+    tone === "green" ? "bg-fresh-soft text-fresh" : "bg-soon-soft text-soon";
   const missingText =
     recipe.missing.length > 0
       ? recipe.missing.map(formatIngredient).join(", ")
       : "Nothing else";
 
   return (
-    <div className="rounded-[18px] bg-[#f4f7f4] p-3">
+    <div className="rounded-md bg-surface-sunk p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-bold leading-snug">{recipe.name}</h3>
-          <p className="mt-1 text-xs font-semibold text-[#657066]">{recipe.highlight}</p>
+          <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">{recipe.highlight}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${badgeClass}`}>
+          <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${badgeClass}`}>
             {recipe.match}%
           </span>
           <button
-            className="flex h-8 items-center gap-1.5 rounded-full bg-[#173b2a] px-3 text-[11px] font-bold text-white shadow-sm"
+            className="flex h-8 items-center gap-1.5 rounded-full bg-brand px-3 font-sans text-xs font-bold text-on-brand shadow-press"
             type="button"
             onClick={() => onCookRecipe(recipe)}
           >
@@ -3118,11 +3114,11 @@ function ChatRecipeCard({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
-        <span className="rounded-full bg-white px-2.5 py-1 text-[#546057]">
+      <div className="mt-3 flex flex-wrap gap-2 font-sans text-xs font-bold">
+        <span className="rounded-full bg-surface px-2.5 py-1 text-ink-muted">
           {recipe.time}
         </span>
-        <span className="rounded-full bg-white px-2.5 py-1 text-[#546057]">
+        <span className="rounded-full bg-surface px-2.5 py-1 text-ink-muted">
           {recipe.style}
         </span>
         <span className={`rounded-full px-2.5 py-1 ${badgeClass}`}>
@@ -3147,14 +3143,14 @@ function RecipeScreen({
       {selectedRecipe ? (
         <CookRecipePanel recipe={selectedRecipe} />
       ) : (
-        <section className="rounded-[28px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+        <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
           <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-100 text-rose-700">
+            <div className="grid h-11 w-11 place-items-center rounded-md bg-brand-soft text-brand">
               <Flame size={21} />
             </div>
             <div>
-              <p className="text-sm font-semibold text-[#6c756d]">Cook from pantry</p>
-              <h2 className="text-2xl font-bold tracking-normal">Smart recipes</h2>
+              <p className="text-sm font-semibold text-ink-muted">Cook from pantry</p>
+              <h2 className="text-2xl font-bold">Smart recipes</h2>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2">
@@ -3182,20 +3178,20 @@ function RecipeScreen({
 
 function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
   return (
-    <section className="rounded-[28px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+    <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6a756e]">
+          <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
             Cooking now
           </p>
-          <h2 className="mt-2 text-2xl font-bold leading-tight tracking-normal">
+          <h2 className="mt-2 text-2xl font-bold leading-tight">
             {recipe.name}
           </h2>
-          <p className="mt-2 text-sm font-semibold leading-5 text-[#657066]">
+          <p className="mt-2 text-sm font-semibold leading-5 text-ink-muted">
             {recipe.highlight}
           </p>
         </div>
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#173b2a] text-white">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-brand text-on-brand">
           <ChefHat size={22} />
         </span>
       </div>
@@ -3212,14 +3208,14 @@ function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
           <TagRow label="Pick up" values={recipe.missing} tone="amber" />
         )}
         <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
             Prep
           </p>
           <div className="space-y-2">
             {recipe.prepNotes.map((note) => (
               <p
                 key={note}
-                className="rounded-[18px] bg-[#f4f7f4] px-3 py-2 text-xs font-semibold leading-5 text-[#4f5b53]"
+                className="rounded-md bg-surface-sunk px-3 py-2 font-sans text-xs font-semibold leading-5 text-ink-muted"
               >
                 {note}
               </p>
@@ -3227,19 +3223,19 @@ function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
           </div>
         </div>
         <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
             Instructions
           </p>
           <div className="space-y-2">
             {recipe.instructions.map((instruction, index) => (
               <div
                 key={instruction}
-                className="flex gap-3 rounded-[18px] bg-[#f4f7f4] p-3"
+                className="flex gap-3 rounded-md bg-surface-sunk p-3"
               >
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-[#173b2a]">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface font-sans text-xs font-bold text-brand">
                   {index + 1}
                 </span>
-                <p className="text-sm font-semibold leading-5 text-[#2d3931]">
+                <p className="text-sm font-semibold leading-5 text-ink">
                   {instruction}
                 </p>
               </div>
@@ -3259,22 +3255,22 @@ function RecipeCard({
   onCookRecipe: (recipe: RecipeMatch) => void;
 }) {
   return (
-    <article className="rounded-[26px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+    <article className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap gap-2">
-            <span className="rounded-full bg-[#ecf4ee] px-3 py-1 text-xs font-bold text-[#27573d]">
+            <span className="rounded-full bg-brand-soft px-3 py-1 font-sans text-xs font-bold text-brand">
               {recipe.match}% match
             </span>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+            <span className="rounded-full bg-soon-soft px-3 py-1 font-sans text-xs font-bold text-soon">
               {recipe.missing.length} extra
             </span>
           </div>
-          <h3 className="mt-3 text-lg font-bold leading-snug tracking-normal">{recipe.name}</h3>
-          <p className="mt-1 text-sm font-semibold text-[#6b756d]">{recipe.highlight}</p>
+          <h3 className="mt-3 text-lg font-bold leading-snug">{recipe.name}</h3>
+          <p className="mt-1 text-sm font-semibold text-ink-muted">{recipe.highlight}</p>
         </div>
         <button
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#173b2a] text-white"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand"
           type="button"
           onClick={() => onCookRecipe(recipe)}
         >
@@ -3283,7 +3279,7 @@ function RecipeCard({
         </button>
       </div>
 
-      <div className="mt-4 flex items-center gap-3 text-xs font-bold text-[#5e6961]">
+      <div className="mt-4 flex items-center gap-3 font-sans text-xs font-bold text-ink-muted">
         <span className="flex items-center gap-1.5">
           <Clock3 size={15} />
           {recipe.time}
@@ -3347,15 +3343,15 @@ function IngredientRow({
   }
 
   return (
-    <article className="rounded-[24px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+    <article className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${item.color}`}>
+          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-md ${item.color}`}>
             <Leaf size={19} />
           </span>
           <div className="min-w-0">
             <h3 className="truncate text-base font-bold">{item.name}</h3>
-            <p className="text-xs font-semibold text-[#6c756d]">
+            <p className="font-sans text-xs font-semibold text-ink-muted">
               {item.location} - {item.category}
             </p>
           </div>
@@ -3364,10 +3360,10 @@ function IngredientRow({
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3">
-        <label className="flex min-w-0 items-center gap-2 rounded-2xl bg-[#eef3ef] px-3 py-2">
+        <label className="flex min-w-0 items-center gap-2 rounded-md bg-surface-sunk px-3 py-2">
           <span className="sr-only">Quantity for {item.name}</span>
           <input
-            className="w-20 bg-transparent text-sm font-bold text-[#1b221d] outline-none"
+            className="w-20 bg-transparent text-sm font-bold text-ink outline-none"
             inputMode="decimal"
             min="0"
             step="any"
@@ -3386,18 +3382,18 @@ function IngredientRow({
               }
             }}
           />
-          <span className="truncate text-sm font-bold text-[#6c756d]">{item.unit}</span>
+          <span className="truncate text-sm font-bold text-ink-muted">{item.unit}</span>
         </label>
         <div className="flex items-center gap-2">
           <button
-            className="grid h-9 w-9 place-items-center rounded-full bg-[#eef3ef] text-[#263129]"
+            className="grid h-9 w-9 place-items-center rounded-full bg-surface-sunk text-ink"
             onClick={() => onQuantityChange(item.id, -1)}
           >
             <Minus size={16} />
             <span className="sr-only">Decrease {item.name}</span>
           </button>
           <button
-            className="grid h-9 w-9 place-items-center rounded-full bg-[#173b2a] text-white"
+            className="grid h-9 w-9 place-items-center rounded-full bg-brand text-on-brand"
             onClick={() => onQuantityChange(item.id, 1)}
           >
             <Plus size={16} />
@@ -3410,35 +3406,30 @@ function IngredientRow({
 }
 
 function ExpiryItem({ item, compact = false }: { item: PantryItem; compact?: boolean }) {
-  const urgency =
-    item.expiresIn <= 1
-      ? "bg-rose-100 text-rose-800"
-      : item.expiresIn <= 3
-        ? "bg-amber-100 text-amber-800"
-        : "bg-emerald-100 text-emerald-800";
+  const urgency = expiryTone(item.expiresIn);
 
   return (
-    <article className="rounded-[22px] bg-white p-4 shadow-sm ring-1 ring-black/5">
+    <article className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className={`grid h-10 w-10 place-items-center rounded-2xl ${item.color}`}>
+          <span className={`grid h-10 w-10 place-items-center rounded-md ${item.color}`}>
             <Leaf size={18} />
           </span>
           <div>
             <h3 className="text-sm font-bold">{item.name}</h3>
-            <p className="text-xs font-semibold text-[#6c756d]">
+            <p className="font-sans text-xs font-semibold text-ink-muted">
               {item.quantity} {item.unit} in {item.location}
             </p>
           </div>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${urgency}`}>
-          {item.expiresIn === 1 ? "Tomorrow" : `${item.expiresIn} days`}
+        <span className={`rounded-full px-3 py-1 font-sans text-xs font-bold ${urgency}`}>
+          {expiryLabel(item.expiresIn)}
         </span>
       </div>
       {!compact && (
-        <div className="mt-4 h-2 rounded-full bg-[#edf1ee]">
+        <div className="mt-4 h-2 rounded-full bg-surface-sunk">
           <div
-            className="h-full rounded-full bg-[#173b2a]"
+            className="h-full rounded-full bg-brand"
             style={{ width: `${Math.max(12, 100 - item.expiresIn * 14)}%` }}
           />
         </div>
@@ -3447,18 +3438,26 @@ function ExpiryItem({ item, compact = false }: { item: PantryItem; compact?: boo
   );
 }
 
-function ExpiryBadge({ days }: { days: number }) {
-  if (days <= 5) {
-    return (
-      <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">
-        {days <= 1 ? "1 day" : `${days} days`}
-      </span>
-    );
-  }
+// Expiry thresholds from the design system: 0-1 days urgent, 2-5 soon, 6+ fresh.
+function expiryTone(days: number) {
+  if (days <= 1) return "bg-urgent-soft text-urgent";
+  if (days <= 5) return "bg-soon-soft text-soon";
+  return "bg-fresh-soft text-fresh";
+}
 
+function expiryLabel(days: number) {
+  if (days < 0) return "Expired";
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return `${days} days`;
+}
+
+function ExpiryBadge({ days }: { days: number }) {
   return (
-    <span className="rounded-full bg-[#eef3ef] px-3 py-1 text-xs font-bold text-[#68736b]">
-      {days} days
+    <span
+      className={`shrink-0 rounded-full px-3 py-1 font-sans text-xs font-bold ${expiryTone(days)}`}
+    >
+      {expiryLabel(days)}
     </span>
   );
 }
@@ -3474,11 +3473,11 @@ function Metric({
 }) {
   return (
     <div
-      className={`rounded-2xl px-3 py-2 ${
-        light ? "bg-[#f0f4f1] text-[#18211b]" : "bg-white/12 text-white"
+      className={`rounded-md px-3 py-2 ${
+        light ? "bg-surface-sunk text-ink" : "bg-white/12 text-on-oxblood"
       }`}
     >
-      <p className={`text-[11px] font-semibold ${light ? "text-[#6d776f]" : "text-emerald-100"}`}>
+      <p className={`font-sans text-xs font-semibold ${light ? "text-ink-muted" : "text-oxblood-muted"}`}>
         {label}
       </p>
       <p className="mt-1 text-base font-bold">{value}</p>
@@ -3500,13 +3499,13 @@ function SectionTitle({
   return (
     <div className="flex items-end justify-between gap-3">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6a756e]">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
           {eyebrow}
         </p>
-        <h2 className="mt-1 text-xl font-bold tracking-normal text-[#111713]">{title}</h2>
+        <h2 className="mt-1 text-xl font-bold text-ink">{title}</h2>
       </div>
       {actionLabel && (
-        <button className="flex h-9 items-center gap-2 rounded-full bg-white px-3 text-xs font-bold text-[#173b2a] shadow-sm ring-1 ring-black/5">
+        <button className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 font-sans text-xs font-bold text-brand shadow-card ring-1 ring-line">
           {icon}
           {actionLabel}
         </button>
@@ -3525,16 +3524,16 @@ function TagRow({
   tone: "green" | "amber";
 }) {
   const toneClass =
-    tone === "green" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800";
+    tone === "green" ? "bg-fresh-soft text-fresh" : "bg-soon-soft text-soon";
 
   return (
     <div>
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#6d776f]">
+      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
         {label}
       </p>
       <div className="flex flex-wrap gap-2">
         {values.map((value) => (
-          <span key={value} className={`rounded-full px-3 py-1 text-xs font-bold ${toneClass}`}>
+          <span key={value} className={`rounded-full px-3 py-1 font-sans text-xs font-bold ${toneClass}`}>
             {value}
           </span>
         ))}

@@ -100,7 +100,7 @@ function itemToRow(item: PantryItemInput, user: User): PantryItemRow | null {
     unit: item.unit || "item",
     expires_in: Number(item.expiresIn) >= 0 ? Number(item.expiresIn) : 14,
     location: item.location || "Pantry",
-    color: item.color || "bg-stone-200 text-stone-800",
+    color: item.color || "bg-cat-other text-ink",
   };
 }
 
