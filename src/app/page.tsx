@@ -1752,7 +1752,7 @@ export default function HomePage() {
 
           <div className="flex items-center justify-between px-5 pb-3 pt-12">
             <div>
-              <p className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
+              <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                 {syncLabel}
               </p>
               <h1 className="text-3xl font-bold text-ink">
@@ -1834,8 +1834,8 @@ export default function HomePage() {
             )}
           </div>
 
-          <nav className="absolute inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-5 pb-5 pt-3 backdrop-blur">
-            <div className="grid grid-cols-5 gap-1.5">
+          <nav className="absolute inset-x-0 bottom-0 z-20 bg-surface/95 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 shadow-float backdrop-blur">
+            <div className="grid grid-cols-5 gap-1">
               {tabItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -1843,14 +1843,23 @@ export default function HomePage() {
                 return (
                   <button
                     key={item.id}
-                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-md font-sans text-xs font-semibold transition ${
-                      isActive
-                        ? "bg-brand text-on-brand"
-                        : "text-ink-muted"
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-md font-sans text-xs font-semibold transition-colors ${
+                      isActive ? "text-brand" : "text-ink-muted"
                     }`}
                     onClick={() => changeTab(item.id)}
                   >
-                    <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+                    <span
+                      className={`grid h-7 w-11 place-items-center rounded-full transition-colors ${
+                        isActive
+                          ? "bg-brand text-on-brand"
+                          : item.id === "scan"
+                            ? "text-terracotta ring-[1.5px] ring-terracotta ring-inset"
+                            : ""
+                      }`}
+                    >
+                      <Icon size={20} strokeWidth={isActive ? 2.25 : 2} />
+                    </span>
                     <span>{item.label}</span>
                   </button>
                 );
@@ -1949,7 +1958,7 @@ function AuthScreen({
               </div>
 
               <label className="block rounded-lg bg-surface px-4 py-3 shadow-card ring-1 ring-line">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+                <span className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                   Email
                 </span>
                 <input
@@ -1963,7 +1972,7 @@ function AuthScreen({
               </label>
 
               <label className="block rounded-lg bg-surface px-4 py-3 shadow-card ring-1 ring-line">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+                <span className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                   Password
                 </span>
                 <input
@@ -2035,8 +2044,8 @@ function HomeScreen({
       <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-oxblood-muted">Ready from your kitchen</p>
-            <h2 className="mt-2 max-w-[14rem] text-2xl font-bold leading-tight">
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-oxblood-muted">Ready from your kitchen</p>
+            <h2 className="mt-2 max-w-[15rem] text-3xl font-bold leading-[1.1]">
               {bestRecipe.name}
             </h2>
           </div>
@@ -2132,7 +2141,7 @@ function PantryScreen({
             <ShoppingBasket size={21} />
           </div>
           <div>
-            <p className="text-sm font-semibold text-ink-muted">Digital pantry</p>
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">Digital pantry</p>
             <h2 className="text-2xl font-bold">{totalCount} ingredients</h2>
           </div>
         </div>
@@ -2439,7 +2448,7 @@ function ScanScreen({
           <div className="relative">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-oxblood-muted">Receipt scanner</p>
+                <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-oxblood-muted">Receipt scanner</p>
                 <h2 className="mt-1 text-2xl font-bold">
                   Add groceries in seconds
                 </h2>
@@ -2452,7 +2461,7 @@ function ScanScreen({
             <div className="mt-6 rounded-lg bg-surface p-4 text-ink shadow-card">
               <div className="flex items-start justify-between border-b border-dashed border-line-strong pb-3">
                 <div>
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
+                  <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                     {scannedBarcode ? "Barcode scan" : "Market receipt"}
                   </p>
                   <p className="mt-1 text-sm font-bold">{receiptName}</p>
@@ -2602,7 +2611,7 @@ function ScanScreen({
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold">{item.name}</p>
-                  <p className="font-sans text-xs font-semibold text-ink-muted">
+                  <p className="font-sans text-sm font-medium text-ink-muted">
                     Expires in {item.expiresIn} days
                   </p>
                 </div>
@@ -2647,7 +2656,7 @@ function ScanScreen({
           <div className="w-full max-w-[390px] rounded-lg bg-ground p-5 text-ink shadow-2xl shadow-black/25">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
+                <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                   Barcode read
                 </p>
                 <h3 className="mt-1 text-xl font-bold">
@@ -2707,7 +2716,7 @@ function ScanScreen({
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-md bg-surface-sunk p-3">
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
+                  <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                     Quantity
                   </p>
                   <p className="mt-1 text-sm font-bold">
@@ -2715,7 +2724,7 @@ function ScanScreen({
                   </p>
                 </div>
                 <div className="rounded-md bg-surface-sunk p-3">
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
+                  <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                     Expires
                   </p>
                   <p className="mt-1 text-sm font-bold">
@@ -2728,7 +2737,7 @@ function ScanScreen({
                 (confirmationNutritionFacts.length > 0 || confirmationItem.nutrition.nutriScore) && (
                   <div className="mt-3 rounded-md bg-surface-sunk p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
+                      <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
                         {confirmationItem.nutrition.basis || "Nutrition"}
                       </p>
                       {confirmationItem.nutrition.nutriScore && (
@@ -2812,7 +2821,7 @@ function ChatScreen({
       <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-oxblood-muted">AI recipe chat</p>
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-oxblood-muted">AI recipe chat</p>
             <h2 className="mt-1 text-2xl font-bold leading-tight">
               Ask Cauldron
             </h2>
@@ -2956,7 +2965,7 @@ function ChatActionGroup({ actions }: { actions: PantryAction[] }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
           Pantry updates
         </p>
         <span className="rounded-full bg-brand-soft px-2.5 py-1 font-sans text-xs font-bold text-brand">
@@ -2992,7 +3001,7 @@ function ShoppingSuggestionGroup({ items }: { items: ShoppingSuggestion[] }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
           Shopping ideas
         </p>
         <span className="rounded-full bg-soon-soft px-2.5 py-1 font-sans text-xs font-bold text-soon">
@@ -3021,7 +3030,7 @@ function ShoppingSuggestionGroup({ items }: { items: ShoppingSuggestion[] }) {
 function NutritionNoteGroup({ notes }: { notes: string[] }) {
   return (
     <div>
-      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
         Nutrition notes
       </p>
       <div className="space-y-2">
@@ -3055,7 +3064,7 @@ function ChatRecipeGroup({
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
           {label}
         </p>
         <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${labelClass}`}>
@@ -3097,7 +3106,7 @@ function ChatRecipeCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-bold leading-snug">{recipe.name}</h3>
-          <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">{recipe.highlight}</p>
+          <p className="mt-1 text-sm italic text-ink-muted">{recipe.highlight}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${badgeClass}`}>
@@ -3149,7 +3158,7 @@ function RecipeScreen({
               <Flame size={21} />
             </div>
             <div>
-              <p className="text-sm font-semibold text-ink-muted">Cook from pantry</p>
+              <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">Cook from pantry</p>
               <h2 className="text-2xl font-bold">Smart recipes</h2>
             </div>
           </div>
@@ -3181,13 +3190,13 @@ function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
     <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
+          <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
             Cooking now
           </p>
           <h2 className="mt-2 text-2xl font-bold leading-tight">
             {recipe.name}
           </h2>
-          <p className="mt-2 text-sm font-semibold leading-5 text-ink-muted">
+          <p className="mt-2 text-[15px] italic leading-6 text-ink-muted">
             {recipe.highlight}
           </p>
         </div>
@@ -3208,7 +3217,7 @@ function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
           <TagRow label="Pick up" values={recipe.missing} tone="amber" />
         )}
         <div>
-          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
             Prep
           </p>
           <div className="space-y-2">
@@ -3223,7 +3232,7 @@ function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
           </div>
         </div>
         <div>
-          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
             Instructions
           </p>
           <div className="space-y-2">
@@ -3267,7 +3276,7 @@ function RecipeCard({
             </span>
           </div>
           <h3 className="mt-3 text-lg font-bold leading-snug">{recipe.name}</h3>
-          <p className="mt-1 text-sm font-semibold text-ink-muted">{recipe.highlight}</p>
+          <p className="mt-1 text-[15px] italic text-ink-muted">{recipe.highlight}</p>
         </div>
         <button
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand"
@@ -3351,8 +3360,8 @@ function IngredientRow({
           </span>
           <div className="min-w-0">
             <h3 className="truncate text-base font-bold">{item.name}</h3>
-            <p className="font-sans text-xs font-semibold text-ink-muted">
-              {item.location} - {item.category}
+            <p className="font-sans text-sm font-medium text-ink-muted">
+              {item.location} · {item.category}
             </p>
           </div>
         </div>
@@ -3382,7 +3391,7 @@ function IngredientRow({
               }
             }}
           />
-          <span className="truncate text-sm font-bold text-ink-muted">{item.unit}</span>
+          <span className="truncate font-sans text-sm font-semibold text-ink-muted">{item.unit}</span>
         </label>
         <div className="flex items-center gap-2">
           <button
@@ -3417,7 +3426,7 @@ function ExpiryItem({ item, compact = false }: { item: PantryItem; compact?: boo
           </span>
           <div>
             <h3 className="text-sm font-bold">{item.name}</h3>
-            <p className="font-sans text-xs font-semibold text-ink-muted">
+            <p className="font-sans text-sm font-medium text-ink-muted">
               {item.quantity} {item.unit} in {item.location}
             </p>
           </div>
@@ -3477,10 +3486,10 @@ function Metric({
         light ? "bg-surface-sunk text-ink" : "bg-white/12 text-on-oxblood"
       }`}
     >
-      <p className={`font-sans text-xs font-semibold ${light ? "text-ink-muted" : "text-oxblood-muted"}`}>
+      <p className={`font-sans text-xs font-bold uppercase tracking-[0.1em] ${light ? "text-ink-muted" : "text-oxblood-muted"}`}>
         {label}
       </p>
-      <p className="mt-1 text-base font-bold">{value}</p>
+      <p className="mt-1 font-sans text-lg font-bold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -3499,10 +3508,10 @@ function SectionTitle({
   return (
     <div className="flex items-end justify-between gap-3">
       <div>
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
           {eyebrow}
         </p>
-        <h2 className="mt-1 text-xl font-bold text-ink">{title}</h2>
+        <h2 className="mt-1 text-[22px] leading-7 font-semibold text-ink">{title}</h2>
       </div>
       {actionLabel && (
         <button className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 font-sans text-xs font-bold text-brand shadow-card ring-1 ring-line">
@@ -3528,7 +3537,7 @@ function TagRow({
 
   return (
     <div>
-      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
+      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
         {label}
       </p>
       <div className="flex flex-wrap gap-2">
