@@ -1,26 +1,153 @@
 @import "tailwindcss";
 
+/*
+  Cauldron design system tokens.
+  Source of truth: the Cauldron design system (tokens.json). Keep names in sync.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  color-scheme: light;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --ground: #f6f0eb;
+  --surface: #ffffff;
+  --surface-sunk: #efe5de;
+  --line: #e5d8ce;
+  --line-strong: #8c7a70;
+  --ink: #2a1716;
+  --ink-muted: #6e5a52;
+
+  --oxblood: #672e2f;
+  --on-oxblood: #ffffff;
+  --oxblood-muted: #e6c8c1;
+  --brand: #672e2f;
+  --on-brand: #ffffff;
+  --brand-soft: #f4e2db;
+  --terracotta: #d0764f;
+  --on-terracotta: #2a1716;
+
+  --fresh: #3d6b35;
+  --fresh-soft: #e2ecd8;
+  --soon: #8a5a0b;
+  --soon-soft: #f7e8c6;
+  --urgent: #b4231b;
+  --urgent-soft: #fbe0dc;
+
+  --cat-produce: #dde9d3;
+  --cat-protein: #f5d9cf;
+  --cat-dairy: #dfe6ee;
+  --cat-grain: #f3e4c2;
+  --cat-bakery: #ecdac7;
+  --cat-other: #e9e1dc;
+
+  --focus: var(--brand);
+
+  --shadow-card-value: 0 1px 2px rgba(42, 23, 22, 0.06), 0 4px 12px rgba(42, 23, 22, 0.05);
+  --shadow-float-value: 0 -1px 0 rgba(42, 23, 22, 0.06), 0 -8px 24px rgba(42, 23, 22, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+
+    --ground: #17110f;
+    --surface: #221a17;
+    --surface-sunk: #110c0a;
+    --line: #3a2e29;
+    --line-strong: #86766d;
+    --ink: #f5ece6;
+    --ink-muted: #b9a79d;
+
+    --oxblood: #5c2a2b;
+    --oxblood-muted: #e3c4bd;
+    --brand: #e58e76;
+    --on-brand: #2a1210;
+    --brand-soft: #3d201c;
+    --terracotta: #d9805b;
+
+    --fresh: #9ccb8c;
+    --fresh-soft: #1d2b18;
+    --soon: #e9b95a;
+    --soon-soft: #3a2a0c;
+    --urgent: #ff8b7c;
+    --urgent-soft: #46150f;
+
+    --cat-produce: #1f2c1a;
+    --cat-protein: #3e221b;
+    --cat-dairy: #1f2a33;
+    --cat-grain: #382c12;
+    --cat-bakery: #36291d;
+    --cat-other: #2c2522;
+
+    --shadow-card-value: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 14px rgba(0, 0, 0, 0.45);
+    --shadow-float-value: 0 -1px 0 rgba(255, 255, 255, 0.06), 0 -8px 24px rgba(0, 0, 0, 0.5);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-oxblood: var(--oxblood);
+  --color-on-oxblood: var(--on-oxblood);
+  --color-oxblood-muted: var(--oxblood-muted);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-terracotta: var(--terracotta);
+  --color-on-terracotta: var(--on-terracotta);
+  --color-fresh: var(--fresh);
+  --color-fresh-soft: var(--fresh-soft);
+  --color-soon: var(--soon);
+  --color-soon-soft: var(--soon-soft);
+  --color-urgent: var(--urgent);
+  --color-urgent-soft: var(--urgent-soft);
+  --color-cat-produce: var(--cat-produce);
+  --color-cat-protein: var(--cat-protein);
+  --color-cat-dairy: var(--cat-dairy);
+  --color-cat-grain: var(--cat-grain);
+  --color-cat-bakery: var(--cat-bakery);
+  --color-cat-other: var(--cat-other);
+
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-source-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow-card: var(--shadow-card-value);
+  --shadow-float: var(--shadow-float-value);
+  --shadow-press: inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+
+@layer base {
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Interface parts use the sans; headings and reading text stay serif. */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
