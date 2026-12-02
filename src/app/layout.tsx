@@ -27,7 +27,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#672e2f",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f0eb" },
+    { media: "(prefers-color-scheme: dark)", color: "#17110f" },
+  ],
 };
 
 export default function RootLayout({
@@ -37,7 +40,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${sourceSerif.variable} ${sourceSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-oxblood">{children}</body>
+      <body className="flex min-h-full flex-col bg-ground">{children}</body>
     </html>
   );
 }

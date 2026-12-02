@@ -1,31 +1,21 @@
 "use client";
 
 import {
-  Bell,
-  Bot,
-  CalendarClock,
   Camera,
   Check,
   ChefHat,
+  ChevronLeft,
   ChevronRight,
-  Clock3,
-  Flame,
   Home,
-  Leaf,
   LogOut,
   MessageCircle,
   Minus,
   PackageOpen,
   Plus,
   RefreshCw,
-  ReceiptText,
   ScanLine,
   Search,
   Send,
-  ShieldCheck,
-  ShoppingBasket,
-  Sparkles,
-  Utensils,
   X,
 } from "lucide-react";
 import type { Session, User } from "@supabase/supabase-js";
@@ -836,7 +826,7 @@ function createAssistantMessage(
     return {
       id,
       role: "assistant",
-      text: "Your pantry is ready. Add ingredients from Scan or ask me to add items, then I can suggest recipes from what you have.",
+      text: "Your pantry is empty. Scan a receipt or tell me what you bought, and I can suggest what to cook.",
       ready: [],
       stretch: [],
       source: "local",
@@ -854,21 +844,51 @@ function createAssistantMessage(
   return {
     id,
     role: "assistant",
-    text: `Here are 3 recipes you can make now${requestedText}, plus 2 ideas that need only 1-2 more ingredients.`,
+    text: recipeSummaryText(
+      recommendations.ready.length,
+      recommendations.stretch.length,
+      requestedText,
+    ),
     ready: recommendations.ready,
     stretch: recommendations.stretch,
     source: "local",
   };
 }
 
+function recipeSummaryText(readyCount: number, stretchCount: number, requestedText = "") {
+  if (readyCount === 0 && stretchCount === 0) {
+    return "Nothing in the recipe list fits your pantry yet. Add a few more ingredients and ask again.";
+  }
+
+  const parts = [
+    readyCount > 0 ? `${readyCount} you can make now${requestedText}` : "",
+    stretchCount > 0
+      ? `${stretchCount} that ${stretchCount === 1 ? "needs" : "need"} one or two more things`
+      : "",
+  ].filter(Boolean);
+
+  return `${parts.join(", and ")}.`.replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function listJoin(values: string[]) {
+  if (values.length <= 1) {
+    return values.join("");
+  }
+
+  return `${values.slice(0, -1).join(", ")} and ${values[values.length - 1]}`;
+}
+
 function buildCookingRecipe(recipe: RecipeMatch): CookingRecipe {
-  const formattedIngredients = recipe.ingredients.map(formatIngredient);
+  const setOut =
+    recipe.ingredients.length > 4
+      ? `${recipe.ingredients.slice(0, 4).join(", ")} and the rest`
+      : listJoin(recipe.ingredients);
   const prepNotes = [
-    `Set out ${formattedIngredients.slice(0, 4).join(", ")}${formattedIngredients.length > 4 ? ", and the rest" : ""}.`,
+    `Set out the ${setOut}.`,
     recipe.missing.length > 0
-      ? `Pick up ${recipe.missing.map(formatIngredient).join(", ")} before cooking.`
-      : "You have everything needed in your pantry.",
-    `Plan for ${recipe.time.toLowerCase()} of cooking.`,
+      ? `Pick up ${listJoin(recipe.missing)} first.`
+      : "You have everything you need.",
+    `It takes about ${recipe.time.toLowerCase()}.`,
   ];
   const recipeInstructions: Record<string, string[]> = {
     frittata: [
@@ -943,7 +963,7 @@ function buildCookingRecipe(recipe: RecipeMatch): CookingRecipe {
     ],
   };
   const fallbackInstructions = [
-    `Prep ${formattedIngredients.slice(0, 3).join(", ")}${formattedIngredients.length > 3 ? ", and the remaining ingredients" : ""}.`,
+    `Prep the ${recipe.ingredients.length > 3 ? `${recipe.ingredients.slice(0, 3).join(", ")} and the rest` : listJoin(recipe.ingredients)}.`,
     "Start with the ingredient that takes longest to cook, then build the rest around it.",
     "Cook aromatics or firm ingredients first, then add softer pantry items near the end.",
     "Taste and adjust salt, acidity, and texture before serving.",
@@ -981,7 +1001,10 @@ function createLocalActionMessage(prompt: string, id: string, pantryNames: Set<s
 
   if (lowerPrompt.startsWith("add ")) {
     const value = prompt.replace(/^add\s+/i, "").trim();
-    const match = value.match(/^(\d+(?:\.\d+)?)?\s*([a-zA-Z]+)?\s*(.+)$/);
+    // "2 bananas" -> 2 item bananas; "500 g rice" -> 500 g rice. Only known words count as units.
+    const match = value.match(
+      /^(\d+(?:\.\d+)?)?\s*(?:(g|kg|ml|l|lb|oz|cans?|bunch(?:es)?|cloves?|tubs?|packs?|bags?|bottles?|jars?|loaf|loaves)\s+)?(.+)$/i,
+    );
     const quantity = match?.[1] ? Number(match[1]) : 1;
     const unit = match?.[2] || "item";
     const name = match?.[3]?.trim() || value;
@@ -1004,7 +1027,7 @@ function createLocalActionMessage(prompt: string, id: string, pantryNames: Set<s
     return {
       id,
       role: "assistant",
-      text: "Gemini is not configured or reachable yet, so I handled the pantry change locally.",
+      text: "Done.",
       pantryActions: actions,
       source: "local",
     };
@@ -1027,14 +1050,8 @@ export default function HomePage() {
   const [syncMessage, setSyncMessage] = useState("");
   const [query, setQuery] = useState("");
   const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => [
-    createAssistantMessage(
-      "Use eggs, spinach, and rice",
-      new Set<string>(),
-      "assistant-initial",
-    ),
-  ]);
-  const [receiptName, setReceiptName] = useState("Upload a receipt");
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [receiptName, setReceiptName] = useState("");
   const [scanItems, setScanItems] = useState<PantryItem[]>([]);
   const [scanError, setScanError] = useState("");
   const [scannedBarcode, setScannedBarcode] = useState("");
@@ -1074,10 +1091,10 @@ export default function HomePage() {
         const available = recipe.ingredients.filter((ingredient) =>
           pantryNames.has(ingredient),
         );
-        const missingBase = recipe.ingredients.filter(
+        // Only required ingredients count as missing; optional extras stay in optionalMissing.
+        const missing = recipe.ingredients.filter(
           (ingredient) => !pantryNames.has(ingredient),
         );
-        const missing = [...missingBase, ...recipe.optionalMissing].slice(0, 2);
         const match = Math.round((available.length / recipe.ingredients.length) * 100);
 
         return {
@@ -1463,7 +1480,7 @@ export default function HomePage() {
           const category = action.category || "Other";
           next.unshift({
             id: idFromName(action.name),
-            name: action.name,
+            name: sentenceCase(action.name.trim()),
             category,
             quantity: action.quantity ?? 1,
             unit: action.unit || "item",
@@ -1593,7 +1610,7 @@ export default function HomePage() {
       {
         id: assistantMessageId,
         role: "assistant",
-        text: "Asking Gemini for pantry-first recipe ideas...",
+        text: "Checking your pantry",
         loading: true,
         source: "gemini",
       },
@@ -1686,8 +1703,10 @@ export default function HomePage() {
       );
     } catch (error) {
       const fallback = createLocalActionMessage(trimmedPrompt, assistantMessageId, pantryNames);
-      const reason =
-        error instanceof Error ? error.message : "Gemini could not complete the request.";
+      console.warn(
+        "Recipe chat fell back to local answers:",
+        error instanceof Error ? error.message : error,
+      );
 
       applyPantryActions(fallback.pantryActions || []);
 
@@ -1698,8 +1717,8 @@ export default function HomePage() {
                 ...fallback,
                 text:
                   fallback.pantryActions && fallback.pantryActions.length > 0
-                    ? `I couldn't complete this with Gemini: ${reason} I handled the pantry change locally.`
-                    : `I couldn't complete this with Gemini: ${reason} Here is a local pantry-first fallback with the same 3-plus-2 recipe mix.`,
+                    ? "I couldn't reach the assistant, so I made the change here."
+                    : `I couldn't reach the assistant, so these come from Cauldron's own recipes. ${fallback.text}`,
               }
             : message,
         ),
@@ -1715,6 +1734,13 @@ export default function HomePage() {
   function startCooking(recipe: RecipeMatch) {
     setSelectedCookingRecipe(buildCookingRecipe(recipe));
     changeTab("recipes");
+  }
+
+  function stopCooking() {
+    setSelectedCookingRecipe(null);
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
   }
 
   if (!authReady) {
@@ -1735,149 +1761,159 @@ export default function HomePage() {
 
   const syncLabel =
     syncStatus === "loading"
-      ? "Loading pantry"
+      ? "Loading your pantry"
       : syncStatus === "saving"
-        ? "Saving pantry"
+        ? "Saving"
         : syncStatus === "error"
-          ? "Sync needs setup"
-          : user.email || "Private pantry";
+          ? "Not synced. Saved on this device."
+          : "";
 
   return (
-    <main className="min-h-dvh bg-oxblood px-4 py-5 text-ink sm:px-6 lg:px-10">
-      <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-6xl items-center justify-center">
-        <section className="relative flex h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] flex-col overflow-hidden rounded-[38px] bg-ground shadow-2xl shadow-black/40 sm:h-[860px]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-ground/95">
-            <div className="mx-auto mt-2 h-5 w-32 rounded-full bg-black" />
-          </div>
+    <AppShell>
+      <header className="flex items-center justify-between gap-4 px-5 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <h1 className="text-2xl font-bold leading-tight text-ink">Cauldron</h1>
+        <p className="ml-auto min-w-0 truncate font-sans text-xs text-ink-muted" role="status">
+          {syncLabel}
+        </p>
+        <button
+          className="btn btn-secondary btn-icon"
+          aria-label={user.email ? `Sign out of ${user.email}` : "Sign out"}
+          title="Sign out"
+          disabled={authLoading}
+          onClick={handleSignOut}
+        >
+          <LogOut size={18} />
+        </button>
+      </header>
 
-          <div className="flex items-center justify-between px-5 pb-3 pt-12">
-            <div>
-              <p className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
-                {syncLabel}
-              </p>
-              <h1 className="text-3xl font-bold text-ink">
-                Cauldron
-              </h1>
-            </div>
-            <button
-              className="grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-card ring-1 ring-line"
-              aria-label="Sign out"
-              disabled={authLoading}
-              onClick={handleSignOut}
-            >
-              <LogOut size={19} />
-            </button>
-          </div>
+      <div
+        ref={contentRef}
+        data-testid="app-scroll"
+        className="flex-1 overflow-y-auto px-5 pb-6 pt-3"
+      >
+        {activeTab === "home" && (
+          <HomeScreen
+            pantryCount={pantry.length}
+            loading={syncStatus === "loading"}
+            expiringItems={expiringItems}
+            recipeMatches={recipeMatches}
+            onAddStarterPantry={addStarterPantry}
+            onCookRecipe={startCooking}
+            onPantry={() => changeTab("pantry")}
+            onScan={() => changeTab("scan")}
+          />
+        )}
 
-          <div
-            ref={contentRef}
-            data-testid="app-scroll"
-            className="flex-1 overflow-y-auto px-5 pb-24"
-          >
-            {activeTab === "home" && (
-              <HomeScreen
-                pantryCount={pantry.length}
-                expiringItems={expiringItems}
-                recipeMatches={recipeMatches}
-                onScan={() => changeTab("scan")}
-                onRecipes={() => changeTab("recipes")}
-              />
-            )}
+        {activeTab === "pantry" && (
+          <PantryScreen
+            items={filteredPantry}
+            loading={syncStatus === "loading"}
+            query={query}
+            syncError={syncStatus === "error" ? syncMessage : ""}
+            totalCount={pantry.length}
+            onAddStarterPantry={addStarterPantry}
+            onQueryChange={setQuery}
+            onQuantityChange={updateQuantity}
+            onQuantitySet={setQuantity}
+          />
+        )}
 
-            {activeTab === "pantry" && (
-              <PantryScreen
-                items={filteredPantry}
-                loading={syncStatus === "loading"}
-                query={query}
-                syncError={syncStatus === "error" ? syncMessage : ""}
-                totalCount={pantry.length}
-                onAddStarterPantry={addStarterPantry}
-                onQueryChange={setQuery}
-                onQuantityChange={updateQuantity}
-                onQuantitySet={setQuantity}
-              />
-            )}
+        {activeTab === "scan" && (
+          <ScanScreen
+            receiptName={receiptName}
+            scanError={scanError}
+            scanItems={scanItems}
+            scanComplete={scanComplete}
+            receiptAdded={receiptAdded}
+            scannedBarcode={scannedBarcode}
+            onUpload={handleReceiptUpload}
+            onBarcodeDetected={handleBarcodeDetected}
+            onRemoveScanItem={removeScanItem}
+            onAddReceipt={addReceiptItems}
+          />
+        )}
 
-            {activeTab === "scan" && (
-              <ScanScreen
-                receiptName={receiptName}
-                scanError={scanError}
-                scanItems={scanItems}
-                scanComplete={scanComplete}
-                receiptAdded={receiptAdded}
-                scannedBarcode={scannedBarcode}
-                onUpload={handleReceiptUpload}
-                onBarcodeDetected={handleBarcodeDetected}
-                onRemoveScanItem={removeScanItem}
-                onAddReceipt={addReceiptItems}
-              />
-            )}
+        {activeTab === "chat" && (
+          <ChatScreen
+            input={chatInput}
+            messages={chatMessages}
+            pantryCount={pantry.length}
+            onCookRecipe={startCooking}
+            onInputChange={setChatInput}
+            onSubmit={handleChatSubmit}
+            onPromptSelect={askAi}
+          />
+        )}
 
-            {activeTab === "chat" && (
-              <ChatScreen
-                input={chatInput}
-                messages={chatMessages}
-                pantryCount={pantry.length}
-                onCookRecipe={startCooking}
-                onInputChange={setChatInput}
-                onSubmit={handleChatSubmit}
-                onPromptSelect={askAi}
-              />
-            )}
-
-            {activeTab === "recipes" && (
-              <RecipeScreen
-                recipeMatches={recipeMatches}
-                selectedRecipe={selectedCookingRecipe}
-                onCookRecipe={startCooking}
-              />
-            )}
-          </div>
-
-          <nav className="absolute inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-5 pb-5 pt-3 backdrop-blur">
-            <div className="grid grid-cols-5 gap-1.5">
-              {tabItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-
-                return (
-                  <button
-                    key={item.id}
-                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-md font-sans text-xs font-semibold transition ${
-                      isActive
-                        ? "bg-brand text-on-brand"
-                        : "text-ink-muted"
-                    }`}
-                    onClick={() => changeTab(item.id)}
-                  >
-                    <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        </section>
+        {activeTab === "recipes" && (
+          <RecipeScreen
+            recipeMatches={recipeMatches}
+            selectedRecipe={selectedCookingRecipe}
+            onCookRecipe={startCooking}
+            onStopCooking={stopCooking}
+          />
+        )}
       </div>
-    </main>
+
+      <nav
+        aria-label="Main"
+        className="border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
+      >
+        <div className="grid grid-cols-5">
+          {tabItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+
+            return (
+              <button
+                key={item.id}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex h-14 flex-col items-center justify-center gap-1 font-sans text-xs font-semibold transition-colors ${
+                  isActive ? "text-brand" : "text-ink-muted hover:text-ink"
+                }`}
+                onClick={() => changeTab(item.id)}
+              >
+                <span
+                  className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${
+                    isActive ? "bg-brand-soft" : ""
+                  }`}
+                >
+                  <Icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
+                </span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </AppShell>
+  );
+}
+
+// Edge to edge on a phone; a plain centred column on wider screens. No drawn device frame.
+function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-ground sm:bg-surface-sunk">
+      <div className="relative mx-auto flex h-dvh w-full max-w-[440px] flex-col overflow-hidden bg-ground text-ink sm:border-x sm:border-line">
+        {children}
+      </div>
+    </div>
   );
 }
 
 function LoadingScreen() {
   return (
-    <main className="min-h-dvh bg-oxblood px-4 py-5 text-ink sm:px-6 lg:px-10">
-      <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-6xl items-center justify-center">
-        <section className="relative grid h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] place-items-center overflow-hidden rounded-[38px] bg-oxblood text-on-oxblood shadow-2xl shadow-black/40 ring-1 ring-white/10 sm:h-[860px]">
-          <div className="text-center">
-            <p className="font-serif text-6xl font-bold">Cauldron</p>
-            <p className="mt-4 flex items-center justify-center gap-2 font-sans text-sm font-semibold text-oxblood-muted">
-              <RefreshCw className="animate-spin motion-reduce:animate-none" size={16} />
-              Opening your pantry
-            </p>
-          </div>
-        </section>
+    <AppShell>
+      <div className="grid flex-1 place-items-center">
+        <div className="text-center">
+          <p className="font-serif text-5xl font-bold text-brand">Cauldron</p>
+          <p className="mt-4 flex items-center justify-center gap-2 font-sans text-sm text-ink-muted">
+            <RefreshCw className="animate-spin motion-reduce:animate-none" size={15} />
+            Opening your pantry
+          </p>
+        </div>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
@@ -1905,200 +1941,212 @@ function AuthScreen({
   }
 
   return (
-    <main className="min-h-dvh bg-oxblood px-4 py-5 text-ink sm:px-6 lg:px-10">
-      <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-6xl items-center justify-center">
-        <section className="relative flex h-[min(900px,calc(100dvh-2.5rem))] w-full max-w-[430px] flex-col overflow-hidden rounded-[38px] bg-ground shadow-2xl shadow-black/40 sm:h-[860px]">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-ground/95">
-            <div className="mx-auto mt-2 h-5 w-32 rounded-full bg-black" />
-          </div>
+    <AppShell>
+      <div className="flex flex-1 flex-col overflow-y-auto px-6 pb-8 pt-[max(3.5rem,env(safe-area-inset-top))]">
+        <h1 className="text-5xl font-bold text-brand">Cauldron</h1>
+        <p className="mt-3 text-lg leading-7 text-ink-muted">
+          Know what is in your kitchen, and cook it before it goes off.
+        </p>
 
-          <div className="flex flex-1 flex-col justify-between px-5 pb-7 pt-14">
-            <div className="rounded-lg bg-oxblood px-5 pb-6 pt-5 text-on-oxblood">
-              <p className="flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.1em] text-oxblood-muted">
-                <ShieldCheck size={14} />
-                Private pantry
-              </p>
-              <h1 className="mt-8 text-6xl font-bold">
-                Cauldron
-              </h1>
-              <p className="mt-3 text-base leading-6 text-oxblood-muted">
-                Sign in to keep pantry logs synced to your account.
-              </p>
-            </div>
-
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              <div className="grid grid-cols-2 rounded-md bg-surface-sunk p-1">
-                <button
-                  className={`h-11 rounded-sm text-sm font-bold ${
-                    !isSignUp ? "bg-surface text-brand shadow-card" : "text-ink-muted"
-                  }`}
-                  type="button"
-                  onClick={() => setMode("sign-in")}
-                >
-                  Sign in
-                </button>
-                <button
-                  className={`h-11 rounded-sm text-sm font-bold ${
-                    isSignUp ? "bg-surface text-brand shadow-card" : "text-ink-muted"
-                  }`}
-                  type="button"
-                  onClick={() => setMode("sign-up")}
-                >
-                  Create
-                </button>
-              </div>
-
-              <label className="block rounded-lg bg-surface px-4 py-3 shadow-card ring-1 ring-line">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-                  Email
-                </span>
-                <input
-                  className="mt-2 w-full bg-transparent text-base font-semibold text-ink outline-none"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  required
-                />
-              </label>
-
-              <label className="block rounded-lg bg-surface px-4 py-3 shadow-card ring-1 ring-line">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-                  Password
-                </span>
-                <input
-                  className="mt-2 w-full bg-transparent text-base font-semibold text-ink outline-none"
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Minimum 6 characters"
-                  minLength={6}
-                  required
-                />
-              </label>
-
-              {error && (
-                <p className="rounded-md bg-urgent-soft px-4 py-3 text-sm font-bold text-urgent">
-                  {error}
-                </p>
-              )}
-              {notice && (
-                <p className="rounded-md bg-fresh-soft px-4 py-3 text-sm font-bold text-fresh">
-                  {notice}
-                </p>
-              )}
-
+        <form className="mt-10 space-y-5" onSubmit={handleSubmit}>
+          <div className="grid grid-cols-2 rounded-md bg-surface-sunk p-1">
+            {(["sign-in", "sign-up"] as const).map((value) => (
               <button
-                className="flex h-14 w-full items-center justify-center gap-2 rounded-md bg-brand text-sm font-bold text-on-brand shadow-press disabled:bg-line-strong"
-                type="submit"
-                disabled={loading}
+                key={value}
+                aria-pressed={mode === value}
+                className={`h-11 rounded-sm font-sans text-sm font-semibold transition-colors ${
+                  mode === value ? "bg-surface text-ink shadow-card" : "text-ink-muted hover:text-ink"
+                }`}
+                type="button"
+                onClick={() => setMode(value)}
               >
-                {loading && <RefreshCw size={17} />}
-                {isSignUp ? "Create account" : "Sign in"}
+                {value === "sign-in" ? "Sign in" : "Create account"}
               </button>
-
-              {isSignUp && (
-                <button
-                  className="flex h-12 w-full items-center justify-center rounded-md bg-surface text-sm font-bold text-brand shadow-card ring-1 ring-line disabled:text-ink-muted"
-                  type="button"
-                  disabled={loading}
-                  onClick={() => onResendConfirmation(email)}
-                >
-                  Resend confirmation email
-                </button>
-              )}
-            </form>
+            ))}
           </div>
-        </section>
+
+          <div>
+            <label className="font-sans text-sm font-semibold text-ink" htmlFor="auth-email">
+              Email
+            </label>
+            <input
+              id="auth-email"
+              className="field mt-1.5"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </div>
+
+          <div>
+            <label className="font-sans text-sm font-semibold text-ink" htmlFor="auth-password">
+              Password
+            </label>
+            <input
+              id="auth-password"
+              className="field mt-1.5"
+              type="password"
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              aria-describedby={isSignUp ? "auth-password-hint" : undefined}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={6}
+              required
+            />
+            {isSignUp && (
+              <p id="auth-password-hint" className="mt-1.5 font-sans text-sm text-ink-muted">
+                At least 6 characters.
+              </p>
+            )}
+          </div>
+
+          {error && (
+            <p className="rounded-md bg-urgent-soft px-4 py-3 font-sans text-sm text-urgent" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="rounded-md bg-fresh-soft px-4 py-3 font-sans text-sm text-fresh" role="status">
+              {notice}
+            </p>
+          )}
+
+          <button className="btn btn-primary h-12 w-full" type="submit" disabled={loading}>
+            {loading && <RefreshCw className="animate-spin motion-reduce:animate-none" size={16} />}
+            {isSignUp ? "Create account" : "Sign in"}
+          </button>
+
+          {isSignUp && (
+            <button
+              className="btn btn-quiet w-full"
+              type="button"
+              disabled={loading}
+              onClick={() => onResendConfirmation(email)}
+            >
+              Resend the confirmation email
+            </button>
+          )}
+        </form>
+
+        <p className="mt-auto pt-10 font-sans text-sm text-ink-muted">
+          Your pantry is only visible to your account.
+        </p>
       </div>
-    </main>
+    </AppShell>
+  );
+}
+
+function sortRecipes<T extends RecipeMatch>(recipes: T[]) {
+  return [...recipes].sort(
+    (a, b) => a.missing.length - b.missing.length || b.match - a.match,
   );
 }
 
 function HomeScreen({
   pantryCount,
+  loading,
   expiringItems,
   recipeMatches,
+  onAddStarterPantry,
+  onCookRecipe,
+  onPantry,
   onScan,
-  onRecipes,
 }: {
   pantryCount: number;
+  loading: boolean;
   expiringItems: PantryItem[];
-  recipeMatches: Array<Recipe & { available: string[]; missing: string[]; match: number }>;
+  recipeMatches: RecipeMatch[];
+  onAddStarterPantry: () => void;
+  onCookRecipe: (recipe: RecipeMatch) => void;
+  onPantry: () => void;
   onScan: () => void;
-  onRecipes: () => void;
 }) {
-  const bestRecipe = [...recipeMatches].sort((a, b) => b.match - a.match)[0];
+  if (loading) {
+    return <p className="pt-4 text-ink-muted">Loading your pantry.</p>;
+  }
+
+  if (pantryCount === 0) {
+    return (
+      <section className="pt-6">
+        <h2 className="text-3xl font-bold leading-tight">Your pantry is empty</h2>
+        <p className="mt-3 leading-7 text-ink-muted">
+          Photograph a grocery receipt and Cauldron lists what you bought and roughly when each
+          thing goes off.
+        </p>
+        <div className="mt-6 grid gap-3">
+          <button className="btn btn-primary h-12" onClick={onScan}>
+            <Camera size={18} />
+            Scan a receipt
+          </button>
+          <button className="btn btn-secondary h-12" onClick={onAddStarterPantry}>
+            Try it with sample items
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const bestRecipe = sortRecipes(recipeMatches)[0];
+  const canSuggest = bestRecipe && bestRecipe.available.length > 0;
+  const usesUp = canSuggest
+    ? expiringItems
+        .filter((item) => bestRecipe.available.includes(normalized(item.name)))
+        .map((item) => item.name.toLowerCase())
+    : [];
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-oxblood-muted">Ready from your kitchen</p>
-            <h2 className="mt-2 max-w-[14rem] text-2xl font-bold leading-tight">
-              {bestRecipe.name}
-            </h2>
-          </div>
-          <div className="grid h-14 w-14 place-items-center rounded-md bg-white/15">
-            <ChefHat size={28} />
-          </div>
-        </div>
-        <div className="mt-5 grid grid-cols-3 gap-3">
-          <Metric label="Pantry" value={String(pantryCount)} />
-          <Metric label="Match" value={`${bestRecipe.match}%`} />
-          <Metric label="Time" value={bestRecipe.time} />
-        </div>
-        <button
-          className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-on-oxblood text-sm font-bold text-oxblood"
-          onClick={onRecipes}
-        >
-          <Sparkles size={18} />
-          View recipes
-        </button>
-      </section>
-
-      <section className="grid grid-cols-2 gap-3">
-        <button
-          className="flex min-h-28 flex-col justify-between rounded-lg bg-surface p-4 text-left shadow-card ring-1 ring-line"
-          onClick={onScan}
-        >
-          <span className="grid h-10 w-10 place-items-center rounded-md bg-brand-soft text-brand">
-            <Camera size={20} />
-          </span>
-          <span>
-            <span className="block text-base font-bold">Scan receipt</span>
-            <span className="mt-1 block font-sans text-xs font-medium text-ink-muted">
-              Extract food items
-            </span>
-          </span>
-        </button>
-        <div className="flex min-h-28 flex-col justify-between rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-          <span className="grid h-10 w-10 place-items-center rounded-md bg-urgent-soft text-urgent">
-            <CalendarClock size={20} />
-          </span>
-          <span>
-            <span className="block text-base font-bold">{expiringItems.length} expiring</span>
-            <span className="mt-1 block font-sans text-xs font-medium text-ink-muted">
-              Next 5 days
-            </span>
-          </span>
-        </div>
-      </section>
+    <div className="space-y-8">
+      {canSuggest && (
+        <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
+          <p className="font-sans text-sm font-semibold text-oxblood-muted">Cook tonight</p>
+          <h2 className="mt-1 text-2xl font-bold leading-tight">{bestRecipe.name}</h2>
+          <p className="mt-2 leading-6 text-oxblood-muted">
+            {bestRecipe.time}
+            {bestRecipe.missing.length === 0
+              ? ", and you have everything."
+              : `. You'll need ${listJoin(bestRecipe.missing)}.`}
+            {usesUp.length > 0 && ` Uses up the ${listJoin(usesUp)}.`}
+          </p>
+          <button
+            className="btn btn-inverse mt-5 h-12 w-full"
+            onClick={() => onCookRecipe(bestRecipe)}
+          >
+            Start cooking
+          </button>
+        </section>
+      )}
 
       <section>
-        <SectionTitle
-          eyebrow="Priority"
-          title="Use these first"
-          actionLabel="Alerts"
-          icon={<Bell size={16} />}
-        />
-        <div className="mt-3 space-y-3">
-          {expiringItems.slice(0, 4).map((item) => (
-            <ExpiryItem key={item.id} item={item} compact />
-          ))}
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-xl font-bold">Use these first</h2>
+          <button className="btn btn-quiet -mr-2" onClick={onPantry}>
+            See pantry
+          </button>
         </div>
+        {expiringItems.length === 0 ? (
+          <p className="mt-1 text-ink-muted">Nothing goes off in the next five days.</p>
+        ) : (
+          <>
+            <p className="font-sans text-sm text-ink-muted">
+              {expiringItems.length === 1
+                ? "1 item goes off in the next five days."
+                : `${expiringItems.length} items go off in the next five days.`}
+            </p>
+            <ul className="list mt-3">
+              {expiringItems.slice(0, 5).map((item) => (
+                <ExpiryRow key={item.id} item={item} />
+              ))}
+            </ul>
+          </>
+        )}
       </section>
+
+      <button className="btn btn-secondary h-12 w-full" onClick={onScan}>
+        <Camera size={18} />
+        Scan a receipt
+      </button>
     </div>
   );
 }
@@ -2125,75 +2173,67 @@ function PantryScreen({
   onQuantitySet: (id: string, quantity: number) => void;
 }) {
   return (
-    <div className="space-y-5">
-      <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-        <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-md bg-brand-soft text-brand">
-            <ShoppingBasket size={21} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-ink-muted">Digital pantry</p>
-            <h2 className="text-2xl font-bold">{totalCount} ingredients</h2>
-          </div>
-        </div>
-        <label className="mt-4 flex h-12 items-center gap-3 rounded-md bg-surface-sunk px-4 text-ink-muted">
-          <Search size={18} />
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-3xl font-bold leading-tight">Pantry</h2>
+        <p className="font-sans text-sm text-ink-muted">
+          {totalCount === 1 ? "1 item" : `${totalCount} items`}, soonest to go off first
+        </p>
+      </div>
+
+      {totalCount > 0 && (
+        <label className="relative block">
+          <span className="sr-only">Search the pantry</span>
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted"
+            size={18}
+          />
           <input
-            className="w-full bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-muted"
+            className="field pl-11"
+            type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Search ingredients"
+            placeholder="Name, category or where it's kept"
           />
         </label>
-        {syncError && (
-          <p className="mt-3 rounded-md bg-urgent-soft px-4 py-3 text-sm font-bold text-urgent">
-            {syncError}
+      )}
+
+      {syncError && (
+        <p className="rounded-md bg-urgent-soft px-4 py-3 font-sans text-sm text-urgent" role="alert">
+          {syncError}
+        </p>
+      )}
+
+      {loading && <p className="text-ink-muted">Loading your pantry.</p>}
+
+      {!loading && items.length > 0 && (
+        <ul className="list">
+          {items.map((item) => (
+            <IngredientRow
+              key={item.id}
+              item={item}
+              onQuantityChange={onQuantityChange}
+              onQuantitySet={onQuantitySet}
+            />
+          ))}
+        </ul>
+      )}
+
+      {!loading && items.length === 0 && totalCount === 0 && (
+        <div className="pt-2">
+          <p className="leading-7 text-ink-muted">
+            Nothing here yet. Scan a receipt, or tell Cauldron what you bought in Ask.
           </p>
-        )}
-      </section>
-
-      <section>
-        <SectionTitle eyebrow="Inventory" title="Tracked ingredients" />
-        <div className="mt-3 space-y-3">
-          {loading && (
-            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-ink-muted shadow-card ring-1 ring-line">
-              Loading pantry...
-            </div>
-          )}
-
-          {!loading &&
-            items.map((item) => (
-              <IngredientRow
-                key={item.id}
-                item={item}
-                onQuantityChange={onQuantityChange}
-                onQuantitySet={onQuantitySet}
-              />
-            ))}
-
-          {!loading && items.length === 0 && (
-            <div className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-              <p className="text-sm font-bold">
-                {totalCount === 0 ? "No pantry items yet" : "No matching ingredients"}
-              </p>
-              <p className="mt-1 font-sans text-xs font-semibold leading-5 text-ink-muted">
-                {totalCount === 0
-                  ? "Scan groceries or ask Cauldron to add ingredients to this account."
-                  : "Try a different search term."}
-              </p>
-              {totalCount === 0 && (
-                <button
-                  className="mt-4 flex h-11 items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-bold text-on-brand"
-                  onClick={onAddStarterPantry}
-                >
-                  <Plus size={17} />
-                  Add sample items
-                </button>
-              )}
-            </div>
-          )}
+          <button className="btn btn-secondary mt-4" onClick={onAddStarterPantry}>
+            <Plus size={17} />
+            Add sample items
+          </button>
         </div>
-      </section>
+      )}
+
+      {!loading && items.length === 0 && totalCount > 0 && (
+        <p className="text-ink-muted">Nothing matches &ldquo;{query}&rdquo;.</p>
+      )}
     </div>
   );
 }
@@ -2411,124 +2451,41 @@ function ScanScreen({
     }
   }
 
-  const scannerStatusLabel = {
-    idle: scanError
-      ? "Try again"
-      : !scanComplete
-        ? "Reading receipt"
-        : scanItems.length > 0
-          ? "Read"
-          : "Ready",
-    starting: "Opening camera",
-    scanning: "Camera ready",
-    reviewing: "Searching",
-    found: "Read",
-    unsupported: "Camera unavailable",
-    blocked: "Camera blocked",
-    error: "Try again",
+  function closeCamera() {
+    stopCamera();
+    setScannerStatus("idle");
+  }
+
+  const cameraMessage = {
+    idle: "",
+    starting: "Opening the camera.",
+    scanning: "",
+    reviewing: "",
+    found: "",
+    unsupported: "This browser can't use the camera. Try Chrome or Safari on your phone.",
+    blocked: "Camera access is blocked. Allow it in your browser settings, then try again.",
+    error: "Couldn't read a barcode. Try again with more light, or hold the phone steadier.",
   }[scannerStatus];
+  const cameraIsError =
+    scannerStatus === "unsupported" || scannerStatus === "blocked" || scannerStatus === "error";
   const showCameraPreview =
     scannerStatus === "starting" ||
     scannerStatus === "scanning" ||
     scannerStatus === "reviewing";
 
   return (
-    <div className="space-y-5">
-      <section className="overflow-hidden rounded-lg bg-oxblood text-on-oxblood">
-        <div className="relative min-h-64 p-5">
-          <div className="relative">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-oxblood-muted">Receipt scanner</p>
-                <h2 className="mt-1 text-2xl font-bold">
-                  Add groceries in seconds
-                </h2>
-              </div>
-              <span className="grid h-12 w-12 place-items-center rounded-md bg-white/15">
-                <ReceiptText size={24} />
-              </span>
-            </div>
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-3xl font-bold leading-tight">Add groceries</h2>
+        <p className="mt-1 leading-7 text-ink-muted">
+          Photograph a receipt to add everything on it, or scan the barcode on one item.
+        </p>
+      </div>
 
-            <div className="mt-6 rounded-lg bg-surface p-4 text-ink shadow-card">
-              <div className="flex items-start justify-between border-b border-dashed border-line-strong pb-3">
-                <div>
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
-                    {scannedBarcode ? "Barcode scan" : "Market receipt"}
-                  </p>
-                  <p className="mt-1 text-sm font-bold">{receiptName}</p>
-                  {scannedBarcode && (
-                    <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">
-                      {scannedBarcode}
-                    </p>
-                  )}
-                </div>
-                <span
-                  className={`rounded-full px-3 py-1 font-sans text-xs font-bold ${
-                    scanError ||
-                    scannerStatus === "blocked" ||
-                    scannerStatus === "error" ||
-                    scannerStatus === "unsupported"
-                      ? "bg-urgent-soft text-urgent"
-                      : "bg-fresh-soft text-fresh"
-                  }`}
-                >
-                  {scannerStatusLabel}
-                </span>
-              </div>
-              {showCameraPreview && (
-                <div className="mt-3 overflow-hidden rounded-md bg-black">
-                  <video
-                    ref={videoRef}
-                    className="aspect-video w-full object-cover"
-                    muted
-                    playsInline
-                  />
-                  {scannerStatus === "scanning" && (
-                    <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-black p-3">
-                      <p className="font-sans text-xs font-bold text-white">
-                        Place the barcode inside the camera view.
-                      </p>
-                      <button
-                        className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-surface px-4 text-sm font-bold text-black"
-                        type="button"
-                        onClick={extractCameraFrame}
-                      >
-                        <ScanLine size={16} />
-                        Extract
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className="mt-3 space-y-2">
-                {scanError && (
-                  <p className="rounded-md bg-urgent-soft px-3 py-2 font-sans text-xs font-bold text-urgent">
-                    {scanError}
-                  </p>
-                )}
-                {!scanError && !scanComplete && (
-                  <p className="rounded-md bg-fresh-soft px-3 py-2 font-sans text-xs font-bold text-fresh">
-                    Reading grocery items from this receipt...
-                  </p>
-                )}
-                {scanItems.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between text-sm">
-                    <span className="font-semibold">{item.name}</span>
-                    <span className="text-ink-muted">
-                      {item.quantity} {item.unit}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="grid grid-cols-2 gap-3">
-        <label className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-md bg-surface text-sm font-bold shadow-card ring-1 ring-line">
+      <div className="grid grid-cols-2 gap-3">
+        <label className="btn btn-primary h-14 cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus)]">
           <Camera size={18} />
-          Upload
+          Receipt
           <input
             className="sr-only"
             type="file"
@@ -2542,239 +2499,206 @@ function ScanScreen({
           />
         </label>
         <button
-          className="flex h-14 items-center justify-center gap-2 rounded-md bg-brand text-sm font-bold text-on-brand shadow-press disabled:cursor-not-allowed disabled:bg-line-strong"
-          disabled={
-            scannerStatus === "starting" ||
-            scannerStatus === "scanning" ||
-            scannerStatus === "reviewing"
-          }
+          className="btn btn-secondary h-14"
+          disabled={showCameraPreview}
           onClick={handleBarcodeOpen}
         >
           <ScanLine size={18} />
           Barcode
         </button>
-      </section>
+      </div>
 
-      {isSearchingBarcode && (
-        <div
-          aria-live="polite"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 backdrop-blur-[2px] sm:items-center"
-          role="status"
-        >
-          <div className="w-full max-w-[320px] rounded-lg bg-ground p-5 text-center text-ink shadow-2xl shadow-black/25">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-md bg-brand text-on-brand">
-              <RefreshCw className="animate-spin" size={22} />
-            </span>
-            <h3 className="mt-4 text-xl font-bold">Searching</h3>
-            <p className="mt-2 text-sm font-semibold leading-5 text-ink-muted">
-              Checking Open Food Facts for this barcode.
+      {showCameraPreview && (
+        <div className="overflow-hidden rounded-lg bg-black">
+          <video ref={videoRef} className="aspect-video w-full object-cover" muted playsInline />
+          <div className="flex items-center justify-between gap-3 p-3">
+            <p className="font-sans text-sm text-white">
+              {scannerStatus === "scanning" ? "Hold the barcode inside the frame." : "Opening the camera."}
             </p>
+            <div className="flex shrink-0 gap-2">
+              <button
+                aria-label="Close the camera"
+                className="btn btn-icon text-white hover:bg-white/10"
+                type="button"
+                onClick={closeCamera}
+              >
+                <X size={18} />
+              </button>
+              <button
+                className="btn btn-inverse"
+                type="button"
+                disabled={scannerStatus !== "scanning"}
+                onClick={extractCameraFrame}
+              >
+                Read barcode
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      <section>
-        <SectionTitle eyebrow="Detected" title="Ready to add" />
-        <div className="mt-3 space-y-3">
-          {scanError && (
-            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-urgent shadow-card ring-1 ring-line">
-              {scanError}
-            </div>
-          )}
-          {!scanError && !scanComplete && (
-            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-ink-muted shadow-card ring-1 ring-line">
-              Reading receipt...
-            </div>
-          )}
-          {!scanError && scanComplete && scanItems.length === 0 && (
-            <div className="rounded-lg bg-surface p-4 text-sm font-bold text-ink-muted shadow-card ring-1 ring-line">
-              Upload a receipt or scan a barcode to extract items.
-            </div>
-          )}
-          {scanItems.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between gap-3 rounded-lg bg-surface p-4 shadow-card ring-1 ring-line"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className={`grid h-10 w-10 place-items-center rounded-md ${item.color}`}>
-                  <Leaf size={18} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">{item.name}</p>
-                  <p className="font-sans text-xs font-semibold text-ink-muted">
-                    Expires in {item.expiresIn} days
+      {cameraMessage && (
+        <p
+          className={`font-sans text-sm ${cameraIsError ? "text-urgent" : "text-ink-muted"}`}
+          role={cameraIsError ? "alert" : "status"}
+        >
+          {cameraMessage}
+        </p>
+      )}
+
+      {!scanComplete && (
+        <p className="flex items-center gap-2 font-sans text-sm text-ink-muted" role="status">
+          <RefreshCw className="animate-spin motion-reduce:animate-none" size={15} />
+          Reading {receiptName || "the receipt"}
+        </p>
+      )}
+
+      {scanError && (
+        <p className="rounded-md bg-urgent-soft px-4 py-3 font-sans text-sm text-urgent" role="alert">
+          {scanError}
+        </p>
+      )}
+
+      {isSearchingBarcode && (
+        <div
+          aria-live="polite"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 sm:items-center"
+          role="status"
+        >
+          <div className="flex w-full max-w-[340px] items-center gap-3 rounded-lg bg-ground p-5 text-ink shadow-2xl shadow-black/25">
+            <RefreshCw className="shrink-0 animate-spin text-brand motion-reduce:animate-none" size={20} />
+            <p className="font-sans text-sm">Looking up this barcode on Open Food Facts.</p>
+          </div>
+        </div>
+      )}
+
+      {scanItems.length > 0 && (
+        <section>
+          <h2 className="text-xl font-bold">
+            {scannedBarcode ? "Scanned item" : `From ${receiptName || "your receipt"}`}
+          </h2>
+          <p className="font-sans text-sm text-ink-muted">
+            {scannedBarcode
+              ? "Check the name before adding it."
+              : "Remove anything that isn't food before adding."}
+          </p>
+          <ul className="list mt-3">
+            {scanItems.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 py-2 pl-4 pr-2">
+                <CategoryMark item={item} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{item.name}</p>
+                  <p className="font-sans text-sm text-ink-muted">
+                    {formatAmount(item)} · keeps about {item.expiresIn} days
                   </p>
                 </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <p className="text-sm font-bold">
-                  {item.quantity} {item.unit}
-                </p>
                 <button
                   aria-label={`Remove ${item.name}`}
-                  className="grid h-9 w-9 place-items-center rounded-full bg-surface-sunk text-ink-muted ring-1 ring-line transition hover:bg-urgent-soft hover:text-urgent"
+                  className="btn btn-icon text-ink-muted hover:bg-urgent-soft hover:text-urgent"
                   title={`Remove ${item.name}`}
                   type="button"
                   onClick={() => onRemoveScanItem(item.id)}
                 >
-                  <X size={16} />
+                  <X size={18} />
                 </button>
-              </div>
-            </div>
-          ))}
-        </div>
-        <button
-          className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-md text-sm font-bold shadow-press ${
-            receiptAdded
-              ? "bg-fresh-soft text-fresh"
-              : "bg-brand text-on-brand"
-          }`}
-          disabled={receiptAdded || scanItems.length === 0}
-          onClick={onAddReceipt}
-        >
-          {receiptAdded ? <Check size={18} /> : <Plus size={18} />}
-          {receiptAdded ? "Added to pantry" : "Add all to pantry"}
-        </button>
-      </section>
+              </li>
+            ))}
+          </ul>
+          <button
+            className="btn btn-primary mt-4 h-12 w-full"
+            disabled={receiptAdded}
+            onClick={onAddReceipt}
+          >
+            {receiptAdded ? <Check size={18} /> : <Plus size={18} />}
+            {receiptAdded
+              ? "Added to pantry"
+              : scanItems.length === 1
+                ? "Add 1 item to pantry"
+                : `Add ${scanItems.length} items to pantry`}
+          </button>
+        </section>
+      )}
 
       {confirmationOpen && confirmationItem && (
         <div
+          aria-labelledby="barcode-dialog-title"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 backdrop-blur-[2px] sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 sm:items-center"
           role="dialog"
         >
-          <div className="w-full max-w-[390px] rounded-lg bg-ground p-5 text-ink shadow-2xl shadow-black/25">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
-                  Barcode read
-                </p>
-                <h3 className="mt-1 text-xl font-bold">
+          <div className="w-full max-w-[400px] rounded-lg bg-ground p-5 text-ink shadow-2xl shadow-black/25">
+            <div className="flex items-start gap-3">
+              <CategoryMark item={confirmationItem} large />
+              <div className="min-w-0 flex-1">
+                <h3 id="barcode-dialog-title" className="text-xl font-bold leading-tight">
                   {confirmationItem.name}
                 </h3>
+                <p className="mt-0.5 font-sans text-sm text-ink-muted">
+                  {[confirmationItem.brand, confirmationItem.category].filter(Boolean).join(" · ")}
+                </p>
               </div>
               <button
-                aria-label="Close barcode confirmation"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-card ring-1 ring-line"
+                aria-label="Close"
+                className="btn btn-icon -mr-2 -mt-2 text-ink-muted"
                 onClick={() => setConfirmationOpen(false)}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="mt-4 rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-              <div className="flex items-center gap-3">
-                <span
-                  className={`grid h-12 w-12 place-items-center overflow-hidden rounded-md ${
-                    confirmationItem.productImageUrl
-                      ? "bg-surface bg-contain bg-center bg-no-repeat ring-1 ring-line"
-                      : confirmationItem.color
-                  }`}
-                  style={
-                    confirmationItem.productImageUrl
-                      ? { backgroundImage: `url("${confirmationItem.productImageUrl}")` }
-                      : undefined
-                  }
-                >
-                  {!confirmationItem.productImageUrl && <PackageOpen size={20} />}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">
-                    {confirmationItem.brand || confirmationItem.category}
-                  </p>
-                  <p className="mt-1 truncate font-sans text-xs font-semibold text-ink-muted">
-                    {confirmationItem.brand
-                      ? `${confirmationItem.category} - ${scannedBarcode}`
-                      : scannedBarcode}
-                  </p>
-                  <p
-                    className={`mt-1 font-sans text-xs font-bold ${
-                      confirmationItem.lookupStatus === "found"
-                        ? "text-fresh"
-                        : "text-soon"
-                    }`}
-                  >
-                    {confirmationItem.lookupStatus === "found"
-                      ? confirmationItem.matchedBarcode &&
-                        confirmationItem.matchedBarcode !== scannedBarcode
-                        ? `Matched product database as ${confirmationItem.matchedBarcode}`
-                        : "Matched product database"
-                      : confirmationItem.lookupMessage || "Product not found in database"}
-                  </p>
-                </div>
+            <p
+              className={`mt-3 font-sans text-sm ${
+                confirmationItem.lookupStatus === "found" ? "text-fresh" : "text-soon"
+              }`}
+            >
+              {confirmationItem.lookupStatus === "found"
+                ? "Found on Open Food Facts."
+                : confirmationItem.lookupMessage ||
+                  "Not on Open Food Facts. Check the name before adding it."}
+            </p>
+
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4">
+              <div>
+                <dt className="label">Amount</dt>
+                <dd className="mt-0.5 font-semibold">{formatAmount(confirmationItem)}</dd>
               </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-md bg-surface-sunk p-3">
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
-                    Quantity
-                  </p>
-                  <p className="mt-1 text-sm font-bold">
-                    {confirmationItem.quantity} {confirmationItem.unit}
-                  </p>
-                </div>
-                <div className="rounded-md bg-surface-sunk p-3">
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
-                    Expires
-                  </p>
-                  <p className="mt-1 text-sm font-bold">
-                    {confirmationItem.expiresIn} days
-                  </p>
-                </div>
+              <div>
+                <dt className="label">Keeps for</dt>
+                <dd className="mt-0.5 font-semibold">About {confirmationItem.expiresIn} days</dd>
               </div>
+              {confirmationNutritionFacts.map((fact) => (
+                <div key={fact.label}>
+                  <dt className="label">{fact.label}</dt>
+                  <dd className="mt-0.5 font-semibold">{fact.value}</dd>
+                </div>
+              ))}
+              {confirmationItem.nutrition?.nutriScore && (
+                <div>
+                  <dt className="label">Nutri-Score</dt>
+                  <dd className="mt-0.5 font-semibold uppercase">
+                    {confirmationItem.nutrition.nutriScore}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {confirmationNutritionFacts.length > 0 && confirmationItem.nutrition?.basis && (
+              <p className="mt-2 font-sans text-xs text-ink-muted">
+                Nutrition {confirmationItem.nutrition.basis.toLowerCase()}
+              </p>
+            )}
 
-              {confirmationItem.nutrition &&
-                (confirmationNutritionFacts.length > 0 || confirmationItem.nutrition.nutriScore) && (
-                  <div className="mt-3 rounded-md bg-surface-sunk p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink-muted">
-                        {confirmationItem.nutrition.basis || "Nutrition"}
-                      </p>
-                      {confirmationItem.nutrition.nutriScore && (
-                        <span className="rounded-full bg-surface px-2 py-1 font-sans text-xs font-bold text-brand">
-                          Nutri-Score {confirmationItem.nutrition.nutriScore}
-                        </span>
-                      )}
-                    </div>
-                    {confirmationItem.nutrition.servingSize && (
-                      <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">
-                        Serving {confirmationItem.nutrition.servingSize}
-                      </p>
-                    )}
-                    {confirmationNutritionFacts.length > 0 && (
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        {confirmationNutritionFacts.map((fact) => (
-                          <div key={fact.label} className="rounded-md bg-surface px-3 py-2">
-                            <p className="font-sans text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">
-                              {fact.label}
-                            </p>
-                            <p className="mt-1 text-sm font-bold">{fact.value}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-[0.9fr_1.1fr] gap-3">
-              <button
-                className="flex h-12 items-center justify-center gap-2 rounded-md bg-surface text-sm font-bold text-ink shadow-card ring-1 ring-line"
-                onClick={() => setConfirmationOpen(false)}
-              >
-                <ScanLine size={17} />
-                Review
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button className="btn btn-secondary h-12" onClick={() => setConfirmationOpen(false)}>
+                Review first
               </button>
               <button
-                className="flex h-12 items-center justify-center gap-2 rounded-md bg-brand text-sm font-bold text-on-brand shadow-press"
+                className="btn btn-primary h-12"
                 onClick={() => {
                   setConfirmationOpen(false);
                   onAddReceipt();
                 }}
               >
-                <Plus size={17} />
-                Add item
+                Add to pantry
               </button>
             </div>
           </div>
@@ -2801,189 +2725,147 @@ function ChatScreen({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onPromptSelect: (prompt: string) => void;
 }) {
-  const quickPrompts = [
-    "Add 2 bananas",
-    "Remove all items",
-    "High protein shopping ideas",
-  ];
+  const quickPrompts = ["What can I cook tonight?", "Add 2 bananas", "High-protein shopping list"];
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-lg bg-oxblood p-5 text-on-oxblood">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-oxblood-muted">AI recipe chat</p>
-            <h2 className="mt-1 text-2xl font-bold leading-tight">
-              Ask Cauldron
-            </h2>
-            <p className="mt-2 text-sm font-medium text-oxblood-muted">
-              I can update pantry items, plan recipes from {pantryCount} ingredients,
-              and suggest targeted groceries.
+    <div className="flex min-h-full flex-col">
+      <div className="flex-1 space-y-6">
+        {messages.length === 0 ? (
+          <section>
+            <h2 className="text-3xl font-bold leading-tight">Ask Cauldron</h2>
+            <p className="mt-2 leading-7 text-ink-muted">
+              {pantryCount > 0
+                ? `Ask what to cook with your ${pantryCount} items, or tell me what you bought or used up and I'll change the pantry.`
+                : "Tell me what you bought and I'll add it to the pantry, then ask what to cook."}
             </p>
-          </div>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-white/15">
-            <Bot size={25} />
-          </span>
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {quickPrompts.map((prompt) => (
-            <button
-              key={prompt}
-              className="shrink-0 rounded-full bg-surface px-4 py-2 font-sans text-xs font-bold text-brand shadow-card ring-1 ring-line"
-              onClick={() => onPromptSelect(prompt)}
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {quickPrompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  className="btn btn-secondary rounded-full text-sm"
+                  onClick={() => onPromptSelect(prompt)}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <h2 className="sr-only">Ask Cauldron</h2>
+        )}
 
         {messages.map((message) => (
-          <ChatBubble key={message.id} message={message} onCookRecipe={onCookRecipe} />
+          <ChatMessageView key={message.id} message={message} onCookRecipe={onCookRecipe} />
         ))}
-      </section>
+      </div>
 
-      <form
-        className="sticky bottom-0 rounded-lg bg-ground pb-2 pt-1"
-        onSubmit={onSubmit}
-      >
-        <label className="flex min-h-14 items-center gap-3 rounded-lg bg-surface px-4 shadow-card ring-1 ring-line">
-          <Sparkles size={18} className="shrink-0 text-brand" />
+      <form className="sticky bottom-0 -mx-5 mt-6 bg-ground px-5 pb-1 pt-3" onSubmit={onSubmit}>
+        <div className="flex items-center gap-2">
+          <label className="sr-only" htmlFor="chat-input">
+            Message Cauldron
+          </label>
           <input
-            aria-label="Ask Cauldron AI"
-            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-muted"
+            id="chat-input"
+            className="field min-w-0 flex-1"
             value={input}
             onChange={(event) => onInputChange(event.target.value)}
-            placeholder="Ask me anything"
+            placeholder="Add 2 bananas, or ask what to cook"
           />
           <button
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand disabled:bg-line-strong"
+            aria-label="Send"
+            className="btn btn-primary btn-icon h-12 w-12"
             type="submit"
             disabled={!input.trim()}
           >
-            <Send size={17} />
-            <span className="sr-only">Send recipe request</span>
+            <Send size={18} />
           </button>
-        </label>
+        </div>
       </form>
     </div>
   );
 }
 
-function ChatBubble({
+function ChatMessageView({
   message,
   onCookRecipe,
 }: {
   message: ChatMessage;
   onCookRecipe: (recipe: RecipeMatch) => void;
 }) {
-  const isUser = message.role === "user";
+  if (message.role === "user") {
+    return (
+      <p className="ml-auto w-fit max-w-[85%] rounded-lg rounded-br-sm bg-brand px-4 py-2.5 font-sans text-on-brand">
+        {message.text}
+      </p>
+    );
+  }
 
   return (
-    <article
-      className={`rounded-lg p-4 shadow-press ring-1 ring-line ${
-        isUser ? "ml-10 bg-brand text-on-brand" : "bg-surface text-ink"
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        {!isUser && (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-brand-soft text-brand">
-            <Bot size={18} />
+    <article className="space-y-4">
+      <p className="leading-7">
+        {message.text}
+        {message.loading && (
+          <span className="typing ml-2 align-middle" aria-hidden="true">
+            <span />
+            <span />
+            <span />
           </span>
         )}
-        <div className="min-w-0 flex-1">
-          {!isUser && message.source && (
-            <span
-              className={`mb-2 inline-flex rounded-full px-2.5 py-1 font-sans text-xs font-bold ${
-                message.source === "gemini"
-                  ? "bg-brand-soft text-brand"
-                  : "bg-soon-soft text-soon"
-              }`}
-            >
-              {message.source === "gemini" ? "Gemini" : "Local fallback"}
-            </span>
-          )}
-          <p className={`text-sm font-semibold leading-6 ${isUser ? "text-on-brand" : ""}`}>
-            {message.text}
-          </p>
+      </p>
 
-          {!isUser && message.loading && (
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <span className="h-2 rounded-full bg-surface-sunk" />
-              <span className="h-2 rounded-full bg-surface-sunk" />
-              <span className="h-2 rounded-full bg-surface-sunk" />
-            </div>
+      {!message.loading && (
+        <>
+          {message.pantryActions && message.pantryActions.length > 0 && (
+            <ChatActionGroup actions={message.pantryActions} />
           )}
-
-          {!isUser && !message.loading && (
-            <div className="mt-4 space-y-4">
-              {message.pantryActions && message.pantryActions.length > 0 && (
-                <ChatActionGroup actions={message.pantryActions} />
-              )}
-              {message.shoppingList && message.shoppingList.length > 0 && (
-                <ShoppingSuggestionGroup items={message.shoppingList} />
-              )}
-              {message.nutritionNotes && message.nutritionNotes.length > 0 && (
-                <NutritionNoteGroup notes={message.nutritionNotes} />
-              )}
-              {message.ready && message.ready.length > 0 && (
-                <ChatRecipeGroup
-                  label="Make now"
-                  recipes={message.ready}
-                  tone="green"
-                  onCookRecipe={onCookRecipe}
-                />
-              )}
-              {message.stretch && message.stretch.length > 0 && (
-                <ChatRecipeGroup
-                  label="Need 1-2 items"
-                  recipes={message.stretch}
-                  tone="amber"
-                  onCookRecipe={onCookRecipe}
-                />
-              )}
-            </div>
+          {message.shoppingList && message.shoppingList.length > 0 && (
+            <ShoppingSuggestionGroup items={message.shoppingList} />
           )}
-        </div>
-      </div>
+          {message.nutritionNotes && message.nutritionNotes.length > 0 && (
+            <NutritionNoteGroup notes={message.nutritionNotes} />
+          )}
+          {message.ready && message.ready.length > 0 && (
+            <ChatRecipeGroup label="Make now" recipes={message.ready} onCookRecipe={onCookRecipe} />
+          )}
+          {message.stretch && message.stretch.length > 0 && (
+            <ChatRecipeGroup
+              label="Need one or two things"
+              recipes={message.stretch}
+              onCookRecipe={onCookRecipe}
+            />
+          )}
+        </>
+      )}
     </article>
   );
 }
 
+const actionVerbs: Record<PantryAction["type"], string> = {
+  add: "Added",
+  remove: "Removed",
+  update: "Updated",
+  clear: "Cleared",
+};
+
 function ChatActionGroup({ actions }: { actions: PantryAction[] }) {
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-          Pantry updates
-        </p>
-        <span className="rounded-full bg-brand-soft px-2.5 py-1 font-sans text-xs font-bold text-brand">
-          Applied
-        </span>
-      </div>
-      <div className="space-y-2">
+      <h3 className="label mb-2">Pantry changes</h3>
+      <ul className="list">
         {actions.map((action) => (
-          <div key={`${action.type}-${action.name}`} className="rounded-md bg-surface-sunk p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold capitalize">
-                  {action.type} {action.name}
-                </p>
-                {action.reason && (
-                  <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">
-                    {action.reason}
-                  </p>
-                )}
-              </div>
-              <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 font-sans text-xs font-bold text-ink-muted">
-                {action.quantity ? `${action.quantity} ${action.unit || ""}` : action.type}
-              </span>
-            </div>
-          </div>
+          <li key={`${action.type}-${action.name}`} className="px-4 py-3">
+            <p className="font-semibold">
+              {actionVerbs[action.type]} {action.type === "clear" ? "the pantry" : action.name.toLowerCase()}
+              {action.quantity ? (
+                <span className="font-normal text-ink-muted">
+                  {" "}
+                  · {action.quantity} {action.unit || ""}
+                </span>
+              ) : null}
+            </p>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -2991,29 +2873,15 @@ function ChatActionGroup({ actions }: { actions: PantryAction[] }) {
 function ShoppingSuggestionGroup({ items }: { items: ShoppingSuggestion[] }) {
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-          Shopping ideas
-        </p>
-        <span className="rounded-full bg-soon-soft px-2.5 py-1 font-sans text-xs font-bold text-soon">
-          Goal based
-        </span>
-      </div>
-      <div className="space-y-2">
+      <h3 className="label mb-2">Shopping list</h3>
+      <ul className="list">
         {items.map((item) => (
-          <div key={item.name} className="rounded-md bg-surface-sunk p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold">{item.name}</p>
-                <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">{item.reason}</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 font-sans text-xs font-bold text-ink-muted">
-                {item.priority}
-              </span>
-            </div>
-          </div>
+          <li key={item.name} className="px-4 py-3">
+            <p className="font-semibold">{item.name}</p>
+            <p className="font-sans text-sm text-ink-muted">{item.reason}</p>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -3021,19 +2889,12 @@ function ShoppingSuggestionGroup({ items }: { items: ShoppingSuggestion[] }) {
 function NutritionNoteGroup({ notes }: { notes: string[] }) {
   return (
     <div>
-      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-        Nutrition notes
-      </p>
-      <div className="space-y-2">
+      <h3 className="label mb-2">Nutrition notes</h3>
+      <ul className="list-disc space-y-1 pl-5 leading-7">
         {notes.map((note) => (
-          <p
-            key={note}
-            className="rounded-md bg-fresh-soft px-3 py-2 font-sans text-xs font-semibold leading-5 text-fresh"
-          >
-            {note}
-          </p>
+          <li key={note}>{note}</li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -3041,90 +2902,40 @@ function NutritionNoteGroup({ notes }: { notes: string[] }) {
 function ChatRecipeGroup({
   label,
   recipes,
-  tone,
   onCookRecipe,
 }: {
   label: string;
   recipes: AiRecommendation[];
-  tone: "green" | "amber";
   onCookRecipe: (recipe: RecipeMatch) => void;
 }) {
-  const labelClass =
-    tone === "green" ? "bg-fresh-soft text-fresh" : "bg-soon-soft text-soon";
-
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-          {label}
-        </p>
-        <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${labelClass}`}>
-          {recipes.length} recipes
-        </span>
-      </div>
-      <div className="space-y-2">
-        {recipes.map((recipe) => (
-          <ChatRecipeCard
-            key={recipe.id}
-            recipe={recipe}
-            tone={tone}
-            onCookRecipe={onCookRecipe}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
+      <h3 className="label mb-2">{label}</h3>
+      <ul className="list">
+        {recipes.map((recipe) => {
+          const missing = recipe.missing ?? [];
 
-function ChatRecipeCard({
-  recipe,
-  tone,
-  onCookRecipe,
-}: {
-  recipe: AiRecommendation;
-  tone: "green" | "amber";
-  onCookRecipe: (recipe: RecipeMatch) => void;
-}) {
-  const badgeClass =
-    tone === "green" ? "bg-fresh-soft text-fresh" : "bg-soon-soft text-soon";
-  const missingText =
-    recipe.missing.length > 0
-      ? recipe.missing.map(formatIngredient).join(", ")
-      : "Nothing else";
-
-  return (
-    <div className="rounded-md bg-surface-sunk p-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold leading-snug">{recipe.name}</h3>
-          <p className="mt-1 font-sans text-xs font-semibold text-ink-muted">{recipe.highlight}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${badgeClass}`}>
-            {recipe.match}%
-          </span>
-          <button
-            className="flex h-8 items-center gap-1.5 rounded-full bg-brand px-3 font-sans text-xs font-bold text-on-brand shadow-press"
-            type="button"
-            onClick={() => onCookRecipe(recipe)}
-          >
-            <ChefHat size={14} />
-            Cook
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2 font-sans text-xs font-bold">
-        <span className="rounded-full bg-surface px-2.5 py-1 text-ink-muted">
-          {recipe.time}
-        </span>
-        <span className="rounded-full bg-surface px-2.5 py-1 text-ink-muted">
-          {recipe.style}
-        </span>
-        <span className={`rounded-full px-2.5 py-1 ${badgeClass}`}>
-          Need: {missingText}
-        </span>
-      </div>
+          return (
+            <li key={recipe.id} className="flex items-center gap-3 py-3 pl-4 pr-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold leading-snug">{recipe.name}</p>
+                <p className="font-sans text-sm text-ink-muted">
+                  {recipe.time}
+                  {missing.length > 0 ? ` · needs ${listJoin(missing)}` : " · you have everything"}
+                </p>
+              </div>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                aria-label={`Cook ${recipe.name}`}
+                onClick={() => onCookRecipe({ ...recipe, missing })}
+              >
+                Cook
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -3133,117 +2944,98 @@ function RecipeScreen({
   recipeMatches,
   selectedRecipe,
   onCookRecipe,
+  onStopCooking,
 }: {
   recipeMatches: RecipeMatch[];
   selectedRecipe: CookingRecipe | null;
   onCookRecipe: (recipe: RecipeMatch) => void;
+  onStopCooking: () => void;
 }) {
+  const sorted = sortRecipes(recipeMatches).filter((recipe) => recipe.id !== selectedRecipe?.id);
+  const readyCount = recipeMatches.filter((recipe) => recipe.missing.length === 0).length;
+  const shopCount = recipeMatches.length - readyCount;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       {selectedRecipe ? (
-        <CookRecipePanel recipe={selectedRecipe} />
+        <CookRecipePanel recipe={selectedRecipe} onClose={onStopCooking} />
       ) : (
-        <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-md bg-brand-soft text-brand">
-              <Flame size={21} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-ink-muted">Cook from pantry</p>
-              <h2 className="text-2xl font-bold">Smart recipes</h2>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <Metric label="Ready" value="3" light />
-            <Metric label="1 item" value="2" light />
-            <Metric label="2 items" value="2" light />
-          </div>
-        </section>
+        <div>
+          <h2 className="text-3xl font-bold leading-tight">Cook from your pantry</h2>
+          <p className="mt-1 leading-7 text-ink-muted">
+            {readyCount === 0
+              ? "Each of these needs a quick shop first."
+              : shopCount === 0
+                ? `You can make all ${readyCount} with what you have.`
+                : `You can make ${readyCount} with what you have. ${shopCount === 1 ? "1 needs" : `${shopCount} need`} a quick shop.`}
+          </p>
+        </div>
       )}
 
-      <section>
-        <SectionTitle
-          eyebrow={selectedRecipe ? "Suggested" : "Suggested"}
-          title={selectedRecipe ? "More matches" : "Best matches"}
-        />
-        <div className="mt-3 space-y-3">
-          {recipeMatches.map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} onCookRecipe={onCookRecipe} />
-          ))}
-        </div>
+      <section className="space-y-3">
+        {selectedRecipe && <h2 className="text-xl font-bold">Other recipes</h2>}
+        {sorted.map((recipe) => (
+          <RecipeCard key={recipe.id} recipe={recipe} onCookRecipe={onCookRecipe} />
+        ))}
       </section>
     </div>
   );
 }
 
-function CookRecipePanel({ recipe }: { recipe: CookingRecipe }) {
+function CookRecipePanel({ recipe, onClose }: { recipe: CookingRecipe; onClose: () => void }) {
+  const optional = recipe.optionalMissing ?? [];
+
   return (
-    <section className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
-            Cooking now
-          </p>
-          <h2 className="mt-2 text-2xl font-bold leading-tight">
-            {recipe.name}
-          </h2>
-          <p className="mt-2 text-sm font-semibold leading-5 text-ink-muted">
-            {recipe.highlight}
-          </p>
-        </div>
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-brand text-on-brand">
-          <ChefHat size={22} />
-        </span>
-      </div>
+    <article>
+      <button className="btn btn-quiet -ml-2" onClick={onClose}>
+        <ChevronLeft size={18} />
+        All recipes
+      </button>
+      <h2 className="mt-2 text-3xl font-bold leading-tight">{recipe.name}</h2>
+      <p className="mt-2 font-sans text-sm text-ink-muted">
+        {recipe.time} · {recipe.style}
+      </p>
+      <p className="mt-1 leading-7 text-ink-muted">{recipe.highlight}.</p>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <Metric label="Time" value={recipe.time} light />
-        <Metric label="Match" value={`${recipe.match}%`} light />
-        <Metric label="Need" value={String(recipe.missing.length)} light />
-      </div>
+      <h3 className="label mt-8">Ingredients</h3>
+      <ul className="mt-2 space-y-1.5 leading-7">
+        {recipe.ingredients.map((ingredient) => {
+          const isMissing = recipe.missing.includes(ingredient);
 
-      <div className="mt-5 space-y-4">
-        <TagRow label="Use" values={recipe.ingredients} tone="green" />
-        {recipe.missing.length > 0 && (
-          <TagRow label="Pick up" values={recipe.missing} tone="amber" />
-        )}
-        <div>
-          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-            Prep
-          </p>
-          <div className="space-y-2">
-            {recipe.prepNotes.map((note) => (
-              <p
-                key={note}
-                className="rounded-md bg-surface-sunk px-3 py-2 font-sans text-xs font-semibold leading-5 text-ink-muted"
-              >
-                {note}
-              </p>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-            Instructions
-          </p>
-          <div className="space-y-2">
-            {recipe.instructions.map((instruction, index) => (
-              <div
-                key={instruction}
-                className="flex gap-3 rounded-md bg-surface-sunk p-3"
-              >
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface font-sans text-xs font-bold text-brand">
-                  {index + 1}
-                </span>
-                <p className="text-sm font-semibold leading-5 text-ink">
-                  {instruction}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
+          return (
+            <li key={ingredient} className="flex items-baseline justify-between gap-3">
+              <span>{sentenceCase(ingredient)}</span>
+              {isMissing && <span className="font-sans text-sm font-semibold text-soon">Buy</span>}
+            </li>
+          );
+        })}
+        {optional.map((ingredient) => (
+          <li key={ingredient} className="flex items-baseline justify-between gap-3 text-ink-muted">
+            <span>{sentenceCase(ingredient)}</span>
+            <span className="font-sans text-sm">Optional</span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 className="label mt-8">Before you start</h3>
+      <ul className="mt-2 list-disc space-y-1 pl-5 leading-7">
+        {recipe.prepNotes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+
+      <h3 className="label mt-8">Method</h3>
+      <ol className="mt-3 space-y-4">
+        {recipe.instructions.map((instruction, index) => (
+          <li key={instruction} className="flex gap-4">
+            <span className="w-5 shrink-0 font-serif text-xl font-bold leading-7 text-brand">
+              {index + 1}
+            </span>
+            <p className="leading-7">{instruction}</p>
+          </li>
+        ))}
+      </ol>
+    </article>
   );
 }
 
@@ -3255,47 +3047,59 @@ function RecipeCard({
   onCookRecipe: (recipe: RecipeMatch) => void;
 }) {
   return (
-    <article className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-full bg-brand-soft px-3 py-1 font-sans text-xs font-bold text-brand">
-              {recipe.match}% match
-            </span>
-            <span className="rounded-full bg-soon-soft px-3 py-1 font-sans text-xs font-bold text-soon">
-              {recipe.missing.length} extra
-            </span>
-          </div>
-          <h3 className="mt-3 text-lg font-bold leading-snug">{recipe.name}</h3>
-          <p className="mt-1 text-sm font-semibold text-ink-muted">{recipe.highlight}</p>
-        </div>
-        <button
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-on-brand"
-          type="button"
-          onClick={() => onCookRecipe(recipe)}
-        >
-          <ChevronRight size={19} />
-          <span className="sr-only">Cook {recipe.name}</span>
-        </button>
-      </div>
+    <button className="card-link" type="button" onClick={() => onCookRecipe(recipe)}>
+      <span className="flex items-start justify-between gap-3">
+        <span className="text-lg font-bold leading-snug">{recipe.name}</span>
+        <ChevronRight className="mt-1 shrink-0 text-ink-muted" size={18} />
+      </span>
+      <span className="mt-1 block font-sans text-sm text-ink-muted">
+        {recipe.time} · {recipe.style}
+      </span>
+      <span className="mt-3 block text-[0.9375rem] leading-6">
+        {recipe.available.length > 0 ? (
+          <>You have the {listJoin(recipe.available)}.</>
+        ) : (
+          <>You have none of these yet.</>
+        )}
+        {recipe.missing.length > 0 && (
+          <span className="text-soon"> Needs {listJoin(recipe.missing)}.</span>
+        )}
+      </span>
+    </button>
+  );
+}
 
-      <div className="mt-4 flex items-center gap-3 font-sans text-xs font-bold text-ink-muted">
-        <span className="flex items-center gap-1.5">
-          <Clock3 size={15} />
-          {recipe.time}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Utensils size={15} />
-          {recipe.style}
-        </span>
-        <span>{recipe.energy}</span>
-      </div>
+function sentenceCase(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
-      <div className="mt-4 space-y-3">
-        <TagRow label="Have" values={recipe.available} tone="green" />
-        <TagRow label="Need" values={recipe.missing} tone="amber" />
-      </div>
-    </article>
+function formatAmount(item: PantryItem) {
+  return item.unit === "count" || item.unit === "item"
+    ? `${item.quantity} ${item.quantity === 1 ? "item" : "items"}`
+    : `${item.quantity} ${item.unit}`;
+}
+
+// The item's initial on its category colour; the product photo when Open Food Facts gave one.
+function CategoryMark({ item, large = false }: { item: PantryItem; large?: boolean }) {
+  const size = large ? "h-14 w-14 text-2xl" : "h-10 w-10 text-lg";
+
+  if (item.productImageUrl) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`${size} shrink-0 rounded-md bg-surface bg-contain bg-center bg-no-repeat ring-1 ring-line`}
+        style={{ backgroundImage: `url("${item.productImageUrl}")` }}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`${size} grid shrink-0 place-items-center rounded-md font-serif font-bold ${item.color}`}
+    >
+      {item.name.charAt(0).toUpperCase()}
+    </span>
   );
 }
 
@@ -3343,27 +3147,28 @@ function IngredientRow({
   }
 
   return (
-    <article className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-md ${item.color}`}>
-            <Leaf size={19} />
-          </span>
-          <div className="min-w-0">
-            <h3 className="truncate text-base font-bold">{item.name}</h3>
-            <p className="font-sans text-xs font-semibold text-ink-muted">
-              {item.location} - {item.category}
-            </p>
-          </div>
-        </div>
-        <ExpiryBadge days={item.expiresIn} />
+    <li className="flex items-center gap-3 py-2 pl-4 pr-2">
+      <CategoryMark item={item} />
+      <div className="min-w-0 flex-1">
+        <h3 className="line-clamp-2 font-semibold leading-snug">{item.name}</h3>
+        <p className="truncate font-sans text-sm text-ink-muted">
+          <span className={expiryText(item.expiresIn)}>{expiryLabelLong(item.expiresIn)}</span>
+          {" · "}
+          {item.location}
+        </p>
       </div>
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <label className="flex min-w-0 items-center gap-2 rounded-md bg-surface-sunk px-3 py-2">
-          <span className="sr-only">Quantity for {item.name}</span>
+      <div className="flex shrink-0 items-center">
+        <button
+          aria-label={`One less ${item.name}`}
+          className="btn btn-icon text-ink hover:bg-surface-sunk"
+          onClick={() => onQuantityChange(item.id, -1)}
+        >
+          <Minus size={16} />
+        </button>
+        <label className="flex w-12 flex-col items-center">
+          <span className="sr-only">Amount of {item.name}</span>
           <input
-            className="w-20 bg-transparent text-sm font-bold text-ink outline-none"
+            className="qty-input w-full bg-transparent text-center font-sans text-base font-semibold text-ink"
             inputMode="decimal"
             min="0"
             step="any"
@@ -3382,59 +3187,34 @@ function IngredientRow({
               }
             }}
           />
-          <span className="truncate text-sm font-bold text-ink-muted">{item.unit}</span>
+          <span aria-hidden="true" className="max-w-full truncate font-sans text-xs text-ink-muted">
+            {item.unit}
+          </span>
         </label>
-        <div className="flex items-center gap-2">
-          <button
-            className="grid h-9 w-9 place-items-center rounded-full bg-surface-sunk text-ink"
-            onClick={() => onQuantityChange(item.id, -1)}
-          >
-            <Minus size={16} />
-            <span className="sr-only">Decrease {item.name}</span>
-          </button>
-          <button
-            className="grid h-9 w-9 place-items-center rounded-full bg-brand text-on-brand"
-            onClick={() => onQuantityChange(item.id, 1)}
-          >
-            <Plus size={16} />
-            <span className="sr-only">Increase {item.name}</span>
-          </button>
-        </div>
+        <button
+          aria-label={`One more ${item.name}`}
+          className="btn btn-icon text-ink hover:bg-surface-sunk"
+          onClick={() => onQuantityChange(item.id, 1)}
+        >
+          <Plus size={16} />
+        </button>
       </div>
-    </article>
+    </li>
   );
 }
 
-function ExpiryItem({ item, compact = false }: { item: PantryItem; compact?: boolean }) {
-  const urgency = expiryTone(item.expiresIn);
-
+function ExpiryRow({ item }: { item: PantryItem }) {
   return (
-    <article className="rounded-lg bg-surface p-4 shadow-card ring-1 ring-line">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className={`grid h-10 w-10 place-items-center rounded-md ${item.color}`}>
-            <Leaf size={18} />
-          </span>
-          <div>
-            <h3 className="text-sm font-bold">{item.name}</h3>
-            <p className="font-sans text-xs font-semibold text-ink-muted">
-              {item.quantity} {item.unit} in {item.location}
-            </p>
-          </div>
-        </div>
-        <span className={`rounded-full px-3 py-1 font-sans text-xs font-bold ${urgency}`}>
-          {expiryLabel(item.expiresIn)}
-        </span>
+    <li className="flex items-center gap-3 px-4 py-3">
+      <CategoryMark item={item} />
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate font-semibold">{item.name}</h3>
+        <p className="truncate font-sans text-sm text-ink-muted">
+          {formatAmount(item)} · {item.location}
+        </p>
       </div>
-      {!compact && (
-        <div className="mt-4 h-2 rounded-full bg-surface-sunk">
-          <div
-            className="h-full rounded-full bg-brand"
-            style={{ width: `${Math.max(12, 100 - item.expiresIn * 14)}%` }}
-          />
-        </div>
-      )}
-    </article>
+      <ExpiryBadge days={item.expiresIn} />
+    </li>
   );
 }
 
@@ -3445,6 +3225,12 @@ function expiryTone(days: number) {
   return "bg-fresh-soft text-fresh";
 }
 
+function expiryText(days: number) {
+  if (days <= 1) return "font-semibold text-urgent";
+  if (days <= 5) return "font-semibold text-soon";
+  return "";
+}
+
 function expiryLabel(days: number) {
   if (days < 0) return "Expired";
   if (days === 0) return "Today";
@@ -3452,92 +3238,21 @@ function expiryLabel(days: number) {
   return `${days} days`;
 }
 
+function expiryLabelLong(days: number) {
+  if (days < 0) return "Expired";
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days <= 30) return `${days} days left`;
+  if (days < 60) return "A month left";
+  return "Months left";
+}
+
 function ExpiryBadge({ days }: { days: number }) {
   return (
     <span
-      className={`shrink-0 rounded-full px-3 py-1 font-sans text-xs font-bold ${expiryTone(days)}`}
+      className={`shrink-0 rounded-full px-2.5 py-0.5 font-sans text-sm font-semibold ${expiryTone(days)}`}
     >
       {expiryLabel(days)}
     </span>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  light = false,
-}: {
-  label: string;
-  value: string;
-  light?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-md px-3 py-2 ${
-        light ? "bg-surface-sunk text-ink" : "bg-white/12 text-on-oxblood"
-      }`}
-    >
-      <p className={`font-sans text-xs font-semibold ${light ? "text-ink-muted" : "text-oxblood-muted"}`}>
-        {label}
-      </p>
-      <p className="mt-1 text-base font-bold">{value}</p>
-    </div>
-  );
-}
-
-function SectionTitle({
-  eyebrow,
-  title,
-  actionLabel,
-  icon,
-}: {
-  eyebrow: string;
-  title: string;
-  actionLabel?: string;
-  icon?: ReactNode;
-}) {
-  return (
-    <div className="flex items-end justify-between gap-3">
-      <div>
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
-          {eyebrow}
-        </p>
-        <h2 className="mt-1 text-xl font-bold text-ink">{title}</h2>
-      </div>
-      {actionLabel && (
-        <button className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 font-sans text-xs font-bold text-brand shadow-card ring-1 ring-line">
-          {icon}
-          {actionLabel}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function TagRow({
-  label,
-  values,
-  tone,
-}: {
-  label: string;
-  values: string[];
-  tone: "green" | "amber";
-}) {
-  const toneClass =
-    tone === "green" ? "bg-fresh-soft text-fresh" : "bg-soon-soft text-soon";
-
-  return (
-    <div>
-      <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">
-        {label}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {values.map((value) => (
-          <span key={value} className={`rounded-full px-3 py-1 font-sans text-xs font-bold ${toneClass}`}>
-            {value}
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
