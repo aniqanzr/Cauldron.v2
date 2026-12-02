@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Source_Sans_3 } from "next/font/google";
 import localFont from "next/font/local";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 // Source Serif Pro, the face used in the Cauldron wordmark (SIL OFL, see ./fonts/OFL.txt).
@@ -39,7 +40,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${sourceSerif.variable} ${sourceSans.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${sourceSerif.variable} ${sourceSans.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Applies a saved light/dark choice before the first paint (see lib/theme.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col bg-ground">{children}</body>
     </html>
   );

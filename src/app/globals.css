@@ -45,8 +45,13 @@
   --shadow-float-value: 0 -1px 0 rgba(42, 23, 22, 0.06), 0 -8px 24px rgba(42, 23, 22, 0.06);
 }
 
+/*
+  Dark colours apply when the person picks Dark in Settings (data-theme="dark"), or when they
+  have not picked and the device is in dark mode. Picking Light (data-theme="light") wins over
+  a dark device. Both blocks below must stay identical.
+*/
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
 
     --ground: #17110f;
@@ -83,6 +88,42 @@
   }
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ground: #17110f;
+  --surface: #221a17;
+  --surface-sunk: #110c0a;
+  --line: #3a2e29;
+  --line-strong: #86766d;
+  --ink: #f5ece6;
+  --ink-muted: #b9a79d;
+
+  --oxblood: #5c2a2b;
+  --oxblood-muted: #e3c4bd;
+  --brand: #e58e76;
+  --on-brand: #2a1210;
+  --brand-soft: #3d201c;
+  --terracotta: #d9805b;
+
+  --fresh: #9ccb8c;
+  --fresh-soft: #1d2b18;
+  --soon: #e9b95a;
+  --soon-soft: #3a2a0c;
+  --urgent: #ff8b7c;
+  --urgent-soft: #46150f;
+
+  --cat-produce: #1f2c1a;
+  --cat-protein: #3e221b;
+  --cat-dairy: #1f2a33;
+  --cat-grain: #382c12;
+  --cat-bakery: #36291d;
+  --cat-other: #2c2522;
+
+  --shadow-card-value: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-float-value: 0 -1px 0 rgba(255, 255, 255, 0.06), 0 -8px 24px rgba(0, 0, 0, 0.5);
+}
+
 @theme inline {
   --color-ground: var(--ground);
   --color-surface: var(--surface);
@@ -111,6 +152,23 @@
   --color-cat-grain: var(--cat-grain);
   --color-cat-bakery: var(--cat-bakery);
   --color-cat-other: var(--cat-other);
+
+  /* shadcn/ui colour names, mapped onto Cauldron's tokens so its components match the app. */
+  --color-background: var(--ground);
+  --color-foreground: var(--ink);
+  --color-primary: var(--brand);
+  --color-primary-foreground: var(--on-brand);
+  --color-secondary: var(--surface-sunk);
+  --color-secondary-foreground: var(--ink);
+  --color-accent: var(--surface-sunk);
+  --color-accent-foreground: var(--ink);
+  --color-muted: var(--surface-sunk);
+  --color-muted-foreground: var(--ink-muted);
+  --color-destructive: var(--urgent);
+  --color-destructive-foreground: var(--surface);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--focus);
 
   --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-source-sans), system-ui, -apple-system, "Segoe UI", sans-serif;

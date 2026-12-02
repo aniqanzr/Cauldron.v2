@@ -16,8 +16,11 @@ import {
   ScanLine,
   Search,
   Send,
+  Settings,
   X,
 } from "lucide-react";
+import FloatingActionMenu from "@/components/ui/floating-action-menu";
+import { applyTheme, getEffectiveTheme, syncThemeColor } from "@/lib/theme";
 import type { Session, User } from "@supabase/supabase-js";
 import {
   ChangeEvent,
@@ -1058,6 +1061,7 @@ export default function HomePage() {
   const [selectedCookingRecipe, setSelectedCookingRecipe] = useState<CookingRecipe | null>(null);
   const [scanComplete, setScanComplete] = useState(true);
   const [receiptAdded, setReceiptAdded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const lastSavedPantryRef = useRef("");
 
@@ -1106,6 +1110,13 @@ export default function HomePage() {
       }),
     [pantryNames],
   );
+
+  // A saved theme is applied in <head>; bring the browser bar colour in line with it.
+  useEffect(() => {
+    if (document.documentElement.hasAttribute("data-theme")) {
+      syncThemeColor();
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -1775,16 +1786,29 @@ export default function HomePage() {
         <p className="ml-auto min-w-0 truncate font-sans text-xs text-ink-muted" role="status">
           {syncLabel}
         </p>
-        <button
-          className="btn btn-secondary btn-icon"
-          aria-label={user.email ? `Sign out of ${user.email}` : "Sign out"}
-          title="Sign out"
-          disabled={authLoading}
-          onClick={handleSignOut}
-        >
-          <LogOut size={18} />
-        </button>
+        <FloatingActionMenu
+          className="shrink-0"
+          label="Menu"
+          options={[
+            {
+              label: "Settings",
+              Icon: <Settings className="h-4 w-4" />,
+              onClick: () => setSettingsOpen(true),
+            },
+            {
+              label: "Log out",
+              Icon: <LogOut className="h-4 w-4" />,
+              onClick: () => {
+                if (!authLoading) {
+                  handleSignOut();
+                }
+              },
+            },
+          ]}
+        />
       </header>
+
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
 
       <div
         ref={contentRef}
@@ -1887,6 +1911,92 @@ export default function HomePage() {
         </div>
       </nav>
     </AppShell>
+  );
+}
+
+function SettingsDialog({ onClose }: { onClose: () => void }) {
+  // Only mounted after a tap, so reading the document here is safe.
+  const [dark, setDark] = useState(() => getEffectiveTheme() === "dark");
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  function toggleDark() {
+    const next = !dark;
+    setDark(next);
+    applyTheme(next ? "dark" : "light");
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-5 sm:items-center"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        aria-labelledby="settings-title"
+        aria-modal="true"
+        className="w-full max-w-[400px] rounded-lg bg-ground p-5 text-ink shadow-2xl shadow-black/25"
+        role="dialog"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="settings-title" className="text-2xl font-bold">
+            Settings
+          </h2>
+          <button
+            ref={closeRef}
+            aria-label="Close settings"
+            className="btn btn-icon -mr-2 text-ink-muted"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="list mt-4">
+          <button
+            aria-checked={dark}
+            className="flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left"
+            role="switch"
+            type="button"
+            onClick={toggleDark}
+          >
+            <span>
+              <span className="block font-semibold">Dark mode</span>
+              <span className="block font-sans text-sm text-ink-muted">
+                Starts from your device setting.
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-150 ${
+                dark ? "bg-brand" : "bg-line-strong"
+              }`}
+            >
+              <span
+                className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-surface shadow-card transition-transform duration-150 motion-reduce:transition-none ${
+                  dark ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
